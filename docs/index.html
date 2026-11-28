@@ -2,37 +2,124 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#133629">
-  <title>Maintenance Handoff · Recorded verification</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111b26">
+  <meta name="description" content="See how Maintenance Handoff and AgntID turn an approved shift handoff into exactly one verified work-order note.">
+  <meta property="og:title" content="Maintenance Handoff · The right note, on the right work order">
+  <meta property="og:description" content="The same AgntID action. Two different task purposes. One verified work-order note.">
+  <meta property="og:image" content="https://tushartechs.github.io/maintenance-handoff/brand/film-poster.webp">
+  <title>Maintenance Handoff · The right note, on the right work order</title>
+  <link rel="icon" href="brand/mark.png" type="image/png">
+  <link rel="stylesheet" href="brand/foundation.css">
   <link rel="stylesheet" href="review.css">
+  <script src="brand/trace.js" defer></script>
   <script src="review.js" defer></script>
 </head>
 <body>
+  <a class="skip-link" href="#main">Skip to demo</a>
   <header class="top"><div class="wrap top-inner">
-    <a class="brand" href="./"><span aria-hidden="true">⇄</span> Maintenance Handoff</a>
+    <a class="wordmark" href="./"><img src="brand/mark.png" alt=""><span>Maintenance <strong>Handoff</strong></span></a>
     <nav aria-label="Project links">
-      <a href="https://github.com/TusharTechs/maintenance-handoff">Source</a>
-      <a class="button" href="https://github.com/TusharTechs/maintenance-handoff/releases/download/v0.2.0/maintenance-handoff-demo-v2.mp4">Watch demo</a>
+      <a class="source-link" href="https://github.com/TusharTechs/maintenance-handoff">Source <span aria-hidden="true">↗</span></a>
+      <a class="button header-button" id="film-link" href="https://github.com/TusharTechs/maintenance-handoff/releases/download/v0.4.0/maintenance-handoff-proof.mp4">Watch film <span aria-hidden="true">▶</span></a>
     </nav>
   </div></header>
-  <main class="wrap">
+
+  <main id="main">
     <section class="hero" aria-labelledby="title">
-      <span class="badge">Recorded verification</span>
-      <h1 id="title">One approved work-order note</h1>
-      <p>An incoming supervisor reviews a maintenance handoff. AgntID verifies the task and destination before the agent can append the reviewed text.</p>
-      <p class="run" id="run">Loading the captured live run…</p>
+      <div class="wrap hero-inner">
+        <div class="hero-copy">
+          <p class="eyebrow micro"><span aria-hidden="true"></span> AgntID Agent Security Challenge</p>
+          <h1 id="title">The right note.<br><em>The right work order.</em></h1>
+          <p class="hero-summary">An AI agent prepares the shift handoff. The incoming supervisor approves the exact text. AgntID decides whether it can be posted.</p>
+          <div class="hero-actions">
+            <a class="button accent" id="start-replay" href="#replay"><span aria-hidden="true">▶</span> Play the proof</a>
+            <a class="text-link" href="#work-order">Read the saved note <span aria-hidden="true">↓</span></a>
+          </div>
+        </div>
+        <aside class="line-label">
+          <span class="line-dot" aria-hidden="true"></span>
+          <div><span class="micro">Packaging line 02</span><strong>Carton label alignment</strong></div>
+          <span class="line-id micro">WO-1042</span>
+        </aside>
+      </div>
     </section>
-    <section aria-labelledby="checks-title" class="checks">
-      <div class="head"><div><h2 id="checks-title">Inspect the four checks</h2><p>These are captured results from the connected runtime and the sandbox tracker.</p></div><a class="button secondary" href="evidence.json" download>Download audit JSON</a></div>
-      <div id="cases" class="cases" aria-label="Recorded checks"></div>
-      <article id="case-detail" class="panel detail" aria-live="polite"></article>
+
+    <section class="comparison" aria-label="Summary of the same-order comparison">
+      <div class="wrap comparison-inner">
+        <div class="comparison-label"><span class="micro">The comparison</span><strong>Same order. Same tool.</strong></div>
+        <a class="comparison-result" data-case="draft-only" href="#replay"><span class="comparison-icon deny" aria-hidden="true">×</span><div><span>Prepare only</span><strong>Denied <small>· 0 notes</small></strong></div></a>
+        <a class="comparison-result" data-case="publish" href="#replay"><span class="comparison-icon allow" aria-hidden="true">✓</span><div><span>Approved publication</span><strong>Allowed <small>· 1 note</small></strong></div></a>
+        <div class="comparison-run micro"><span aria-hidden="true"></span><p id="run" role="status">Loading recorded run…</p></div>
+      </div>
     </section>
-    <div class="foundations">
-      <section class="panel" aria-labelledby="review-title"><h2 id="review-title">Approval history</h2><p>Editing the accepted text clears approval and requires the incoming supervisor to accept the new revision.</p><ol id="history"></ol></section>
-      <section class="panel" aria-labelledby="tracker-title"><h2 id="tracker-title">Persisted tracker record</h2><p id="note-id" class="run"></p><blockquote id="note"></blockquote><p id="sources"></p></section>
-    </div>
+
+    <section class="wrap replay" aria-labelledby="replay" id="replay-section">
+      <div class="section-head">
+        <div><span class="micro section-label">Recorded live run</span><h2 id="replay" tabindex="-1">Follow the write.</h2><p>Inspect four decisions captured from AgntID and the work-order tracker.</p></div>
+        <a class="button paper-button" href="evidence.json" download>Audit JSON <span aria-hidden="true">↓</span></a>
+      </div>
+      <div class="replay-console">
+        <div class="console-top">
+          <div><i aria-hidden="true"></i><span class="micro">AgntID runtime trace</span></div>
+          <output id="position" class="micro">— / 04</output>
+        </div>
+        <div class="cases" id="cases" aria-label="Recorded decisions"></div>
+        <div id="case-detail" class="case-detail">
+          <div class="trace-main">
+            <div class="trace-heading"><h3 id="case-title">Preparing evidence…</h3><span class="verdict" id="case-verdict"></span></div>
+            <p id="consequence"></p>
+            <div id="trace-model"></div>
+            <details class="receipt"><summary>Inspect runtime receipt</summary><p id="task"></p><dl id="identifiers"></dl></details>
+          </div>
+          <aside id="tracker-effect" class="tracker-effect">
+            <span class="micro">Tracker commit</span>
+            <div class="note-count"><span id="count-before">—</span><span class="note-arrow" aria-label="to">→</span><strong id="count-after">—</strong></div>
+            <p id="commit-label">Notes before and after</p>
+            <div class="commit-id micro" id="commit-id">Awaiting evidence</div>
+          </aside>
+        </div>
+        <div class="console-controls">
+          <button id="toggle-play" class="button control-primary" type="button" disabled><span aria-hidden="true">▶</span> Play sequence</button>
+          <div class="control-arrows">
+            <button id="previous" type="button" class="icon-button" aria-label="Previous decision" disabled>←</button>
+            <button id="next" type="button" class="icon-button" aria-label="Next decision" disabled>→</button>
+          </div>
+        </div>
+        <p id="announcement" class="sr-only" role="status"></p>
+      </div>
+    </section>
+
+    <section class="wrap record-section" id="work-order" aria-labelledby="work-order-title">
+      <div class="section-head"><div><span class="micro section-label">Review and publication</span><h2 id="work-order-title">What the next shift gets.</h2></div></div>
+      <div class="records">
+        <article class="document">
+          <div class=" document-head"><span class="micro">Work-order note</span><span class="document-stamp micro">Saved & verified</span></div>
+          <h3>Carton label alignment</h3>
+          <p class="document-id micro" id="note-id"></p>
+          <blockquote id="note"></blockquote>
+          <p id="sources" class="document-sources"></p>
+        </article>
+        <section class="trail" aria-labelledby="history-title"><h3 id="history-title">Approval trail</h3><ol id="history"></ol></section>
+      </div>
+    </section>
   </main>
-  <footer class="wrap">AgntID Agent Security Challenge · Category 01 · Fictional packaging-line records</footer>
+
+  <dialog id="film-dialog" class="film-dialog" aria-labelledby="film-title">
+    <div class="film-top"><h2 id="film-title">Maintenance Handoff film</h2><form method="dialog"><button class="icon-button" type="submit" aria-label="Close film">×</button></form></div>
+    <video id="film-player" controls playsinline preload="none" poster="brand/film-poster.webp" data-stream="media/proof.mp4">
+      <track src="brand/film-captions.vtt" kind="captions" srclang="en" label="English">
+    </video>
+    <a id="film-download" href="https://github.com/TusharTechs/maintenance-handoff/releases/download/v0.4.0/maintenance-handoff-proof.mp4">Download MP4 <span aria-hidden="true">↓</span></a>
+  </dialog>
+
+  <footer><div class="wrap footer-inner">
+    <a class="wordmark" href="./"><img src="brand/mark.png" alt=""><span>Maintenance <strong>Handoff</strong></span></a>
+    <small>Category 01 · Best Real-World Agent Security Use Case · Fictional worksite</small>
+    <nav aria-label="Repository guides">
+      <a href="https://github.com/TusharTechs/maintenance-handoff">Source <span aria-hidden="true">↗</span></a>
+      <a href="https://github.com/TusharTechs/maintenance-handoff/blob/main/deploy/PILOT.md">Pilot deployment <span aria-hidden="true">↗</span></a>
+    </nav>
+  </div></footer>
 </body>
 </html>

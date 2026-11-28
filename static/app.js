@@ -22,6 +22,7 @@ let state;
 let busy = false;
 let editing = false;
 let worksite;
+let traceRequest;
 
 async function read(url, options) {
   const response = await fetch(url, options);
@@ -52,7 +53,7 @@ function person(name, role) {
 }
 
 function button(text, action, style) {
-  return '<button class="' + style + '" data-action="' + action + '">' + escapeHtml(text) + '</button>';
+  return '<button type="button" class="' + style + '" data-action="' + action + '">' + escapeHtml(text) + '</button>';
 }
 
 function linkSources(text, sources) {
@@ -68,18 +69,26 @@ function modeFor(entry) {
   return entry.mode ?? (entry.work_order_id === state.other_order_id ? "wrong-destination" : "publish");
 }
 
+function caseReceipt(scenario) {
+  const rows = state.decisions.filter((entry) => modeFor(entry) === scenario.mode);
+  return scenario.mode === "publish" ? rows.find((entry) => entry.status === "written") ?? rows.at(-1) : rows.at(-1);
+}
+
+function selectedReceipt() {
+  return state.decisions.find((entry) => entry.request_id === traceRequest) ??
+    state.decisions.findLast((entry) => entry.status === "written") ?? state.decisions.at(-1);
+}
+
 function renderCases() {
-  const {decisions} = state;
   byId("cases").innerHTML = cases.map((scenario) => {
-    const rows = decisions.filter((entry) => modeFor(entry) === scenario.mode);
-    const result = scenario.mode === "publish"
-      ? rows.find((entry) => entry.status === "written") ?? rows.at(-1)
-      : rows.at(-1);
+    const result = caseReceipt(scenario);
     const [label, tone] = result ? (outcomes[result.status] ?? outcomes.unverified) : ["Awaiting run", ""];
     const count = result ? '<b>' + result.before + ' → ' + result.after + '</b> tracker notes' : 'No recorded decision';
-    return '<article class="case"><div class="case-head"><h3>' + scenario.title + '</h3>' +
-      '<span class="status ' + tone + '">' + label + '</span></div><p>' + scenario.subtitle +
-      '</p><div class="case-result">' + count + '</div></article>';
+    const control = result ? 'button type="button" aria-controls="live-monitor" data-trace="' +
+      escapeHtml(result.request_id) + '" aria-pressed="' + (result === selectedReceipt()) + '"' : 'article';
+    return '<' + control + ' class="case"><span class="case-head"><strong>' + scenario.title + '</strong>' +
+      '<span class="status ' + tone + '">' + label + '</span></span><span class="case-subtitle">' + scenario.subtitle +
+      '</span><span class="case-result">' + count + '</span>' + (result ? '</button>' : '</article>');
   }).join("");
 }
 
@@ -101,6 +110,23 @@ function renderReceipt(entry) {
     escapeHtml(entry.tool) + '</dd>' + revision + auditFields + '</dl></details>';
 }
 
+function renderLiveTrace(pending = false) {
+  const entry = selectedReceipt();
+  const label = pending ? "Running work-order action" : entry ?
+    (entry.status === "already_written" ? "Repeat publish" : cases.find((item) => item.mode === modeFor(entry))?.title) :
+    "Awaiting work-order action";
+  byId("live-caption").textContent = label;
+  const verdict = byId("live-verdict");
+  const [outcome, tone] = entry ? (outcomes[entry.status] ?? outcomes.unverified) : ["Ready", ""];
+  verdict.textContent = pending ? "In progress" : outcome;
+  verdict.dataset.tone = pending ? "pending" : tone;
+  const tracker = byId("live-tracker");
+  tracker.dataset.committed = String(!pending && entry?.status === "written");
+  byId("live-effect").textContent = pending ? "…" : entry ? entry.before + " → " + entry.after : "—";
+  byId("live-note").textContent = pending ? "Awaiting tracker read" : entry?.note_id ?? "No verified write";
+  HandoffTrace.render(byId("live-trace"), pending ? null : entry?.runtime_audit);
+}
+
 function renderEvidence() {
   const {decisions, notes, handoff} = state;
   byId("note-count").textContent = notes.length + (notes.length === 1 ? " saved note" : " saved notes");
@@ -110,11 +136,14 @@ function renderEvidence() {
   exportLink.href = "/api/handoffs/" + encodeURIComponent(handoff.id) + "/evidence";
   byId("cases").hidden = state.capabilities?.checks === false;
   if (!byId("cases").hidden) renderCases();
+  renderLiveTrace();
   const rows = decisions.map((entry) => {
     const [label, style, source] = outcomes[entry.status] ?? outcomes.unverified;
     const scenario = cases.find((item) => item.mode === modeFor(entry));
     const purpose = entry.status === "already_written" ? "Idempotent retry" : scenario?.title;
-    return '<tr><td><strong>' + escapeHtml(purpose) + '</strong><small class="work-id">' +
+    return '<tr><td><button class="trace-link" type="button" aria-controls="live-monitor" data-trace="' +
+      escapeHtml(entry.request_id) + '" aria-pressed="' + (entry === selectedReceipt()) + '">' +
+      escapeHtml(purpose) + '</button><small class="work-id">' +
       escapeHtml(entry.work_order_id) + '</small></td><td><span class="status ' + style + '">' +
       label + '</span><small>' + source + '</small></td><td><b>' + entry.before + ' → ' + entry.after +
       '</b><small>' + escapeHtml(entry.note_id ?? "No note ID") + '</small></td><td>' + escapeHtml(entry.detail) +
@@ -146,6 +175,34 @@ function renderHistory() {
       escapeHtml(event.actor) + ' · Revision ' + escapeHtml(event.version) + escapeHtml(timing) +
       '</small></span><time datetime="' + escapeHtml(event.created_at) + '">' + escapeHtml(when) + '</time></li>';
   }).join("") + '</ol>' : '<p class="empty">Drafting, edits, and approvals appear here.</p>';
+}
+
+function revisionDiff(previous, current) {
+  const before = previous.split(/\s+/);
+  const after = current.split(/\s+/);
+  let prefix = 0;
+  let suffix = 0;
+  const shared = Math.min(before.length, after.length);
+  while (prefix < shared && before[prefix] === after[prefix]) prefix += 1;
+  while (suffix < shared - prefix && before.at(-1 - suffix) === after.at(-1 - suffix)) suffix += 1;
+  function highlight(words, tag) {
+    const changed = words.slice(prefix, words.length - suffix);
+    return [
+      escapeHtml(words.slice(0, prefix).join(" ")),
+      changed.length ? "<" + tag + ">" + escapeHtml(changed.join(" ")) + "</" + tag + ">" : "",
+      escapeHtml(words.slice(words.length - suffix).join(" ")),
+    ].filter(Boolean).join(" ");
+  }
+  return [highlight(before, "del"), highlight(after, "ins")];
+}
+
+function renderRevisionChanges(handoff, event) {
+  const previous = state.review_history.findLast((item) => item.version < handoff.version && item.detail);
+  if (!previous || !["edited", "reopened"].includes(event?.action)) return "";
+  const [before, after] = revisionDiff(previous.detail, handoff.draft);
+  return '<details class="revision-changes"><summary>Compare with revision ' + previous.version +
+    '</summary><div class="revision-grid"><div><b>Previous draft</b><p>' + before +
+    '</p></div><div><b>Current draft</b><p>' + after + '</p></div></div></details>';
 }
 
 function noteIsVerified(note) {
@@ -198,7 +255,7 @@ function renderReview() {
   const origins = {drafted: "AI draft", manual: "Supervisor draft", edited: "Supervisor edit", reopened: "Supervisor edit"};
   const origin = origins[revisionEvent?.action] ?? "Review record";
   card.innerHTML = '<p>' + linkSources(handoff.draft, sources) + '</p><span class="meta">Revision ' +
-    handoff.version + ' · ' + origin + '</span>';
+    handoff.version + ' · ' + origin + '</span>' + renderRevisionChanges(handoff, revisionEvent);
   if (!handoff.accepted_by) {
     badge.textContent = "Needs approval";
     subtitle.textContent = "The incoming supervisor checks the exact text.";
@@ -256,29 +313,47 @@ async function action(name) {
     if (name === "save-edit") body.draft = byId("draft-edit").value;
   }
 
+  const focusedAction = document.activeElement?.dataset?.action === name;
   busy = true;
-  const controls = document.querySelectorAll("button, textarea");
+  const controls = document.querySelectorAll("#rehearse, #review-actions button, #draft-edit, button[data-trace]");
   for (const control of controls) control.disabled = true;
   let message = "Updating the handoff…";
   if (name === "draft") message = "Generating the note from both source records…";
-  if (["publish", "verify-draft", "verify-boundary"].includes(name)) message = "Waiting for AgntID and checking the tracker…";
+  const runtimeAction = ["publish", "verify-draft", "verify-boundary"].includes(name);
+  if (runtimeAction) {
+    message = "Waiting for AgntID and checking the tracker…";
+    renderLiveTrace(true);
+  }
   showNotice(message);
+  byId("notice").dataset.busy = "true";
   try {
     const route = name === "save-edit" ? (state.handoff.draft ? "edit" : "manual-draft") : name;
     const path = name === "new" ? "/api/handoffs" :
       "/api/handoffs/" + encodeURIComponent(state.handoff.id) + "/" + route;
     const previous = state.handoff;
     state = await read(path, post(body));
+    if (runtimeAction) traceRequest = state.decisions.at(-1)?.request_id;
+    if (name === "new") traceRequest = undefined;
     editing = false;
     updateUrl();
     render();
     const reopened = name === "save-edit" && previous.accepted_by && !state.handoff.accepted_by;
-    showNotice(reopened ? "Approval cleared. Accept the new revision before publication." : "");
+    const latest = runtimeAction ? state.decisions.at(-1) : null;
+    const decision = latest ? (outcomes[latest.status] ?? outcomes.unverified)[0] : "";
+    showNotice(reopened ? "Approval cleared. Accept the new revision before publication." :
+      latest ? decision + " · " + (latest.note_id ?? "No note created") + ". Inspect the AgntID trace below." : "");
+    if (focusedAction) {
+      const next = byId("review-actions").querySelector('button[data-action="' + name + '"]')
+        ?? byId("review-actions").querySelector("button");
+      next?.focus({preventScroll: true});
+    }
     if (name === "new") window.scrollTo({top: 0});
   } catch (error) {
+    if (runtimeAction) renderLiveTrace();
     showNotice(error.message, true);
   } finally {
     busy = false;
+    byId("notice").dataset.busy = "false";
     for (const control of controls) control.disabled = false;
   }
 }
@@ -286,6 +361,15 @@ async function action(name) {
 byId("review-actions").addEventListener("click", (event) => {
   const target = event.target.closest("button[data-action]");
   if (target) action(target.dataset.action);
+});
+byId("desk").addEventListener("click", (event) => {
+  const selector = event.target.closest("button[data-trace]");
+  if (!selector || busy) return;
+  traceRequest = selector.dataset.trace;
+  byId("desk").querySelectorAll("button[data-trace]").forEach((button) =>
+    button.setAttribute("aria-pressed", String(button.dataset.trace === traceRequest))
+  );
+  renderLiveTrace();
 });
 byId("rehearse").addEventListener("click", () => action("new"));
 byId("refresh-delivery").addEventListener("click", async () => {
@@ -327,11 +411,9 @@ function renderQueue() {
   byId("worksite-viewer").textContent = "Signed in as " + worksite.viewer;
   byId("create-case").hidden = !worksite.can_create;
   byId("export-metrics").hidden = !worksite.can_create;
-  byId("worksite-cases").innerHTML = worksite.cases.length ? '<ul class="case-queue">' + worksite.cases.map((item) =>
-    '<li><a href="?handoff=' + encodeURIComponent(item.id) + '"><b>' + escapeHtml(item.title) + '</b><small>' +
-    escapeHtml(item.work_order_id) + ' · ' + escapeHtml(item.area) + '</small></a><span class="status">' +
-    escapeHtml(item.status) + '</span></li>'
-  ).join("") + '</ul>' : '<p class="empty">No handoffs are assigned yet.</p>';
+  byId("skip-app").href = "#worksite-view";
+  byId("search-label").hidden = worksite.cases.length < 2;
+  renderQueueList();
 
   if (!worksite.can_create) return;
   const form = byId("case-form");
@@ -341,6 +423,21 @@ function renderQueue() {
   form.elements.outgoing_subject.innerHTML = supervisors;
   form.elements.incoming_subject.innerHTML = supervisors;
 }
+
+function renderQueueList() {
+  const query = byId("search-handoffs").value.trim().toLocaleLowerCase();
+  const results = worksite.cases.filter((item) =>
+    [item.title, item.work_order_id, item.area].some((value) => value.toLocaleLowerCase().includes(query))
+  );
+  byId("worksite-cases").innerHTML = results.length ? '<ul class="case-queue">' + results.map((item) =>
+    '<li><a href="?handoff=' + encodeURIComponent(item.id) + '"><b>' + escapeHtml(item.title) + '</b><small>' +
+    escapeHtml(item.work_order_id) + ' · ' + escapeHtml(item.area) + '</small></a><span class="status">' +
+    escapeHtml(item.status) + '</span></li>'
+  ).join("") + '</ul>' : '<p class="empty" role="status">' +
+    (query ? "No recent handoffs match your search." : "No handoffs are assigned yet.") + '</p>';
+}
+
+byId("search-handoffs").addEventListener("input", renderQueueList);
 
 byId("create-case").addEventListener("click", () => {
   byId("intake").hidden = false;

@@ -24,6 +24,7 @@ import store
 import worksite
 
 STATIC = Path(__file__).parent / "static"
+BRAND = Path(__file__).parent / "docs" / "brand"
 CSP = "default-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
 
 
@@ -346,6 +347,7 @@ def create_app(site: worksite.Site | None, oauth_client=None) -> Starlette:
             Route("/api/handoffs/{handoff_id}/verify-draft", verification, methods=["POST"]),
             Route("/api/handoffs/{handoff_id}/evidence", evidence),
             Mount("/static", app=StaticFiles(directory=STATIC)),
+            Mount("/brand", app=StaticFiles(directory=BRAND)),
         ],
         exception_handlers={HTTPException: http_error, store.Conflict: conflict, store.InvalidDraft: invalid_draft,
                             agent.AgentUnavailable: unavailable},

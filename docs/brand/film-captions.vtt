@@ -1,0 +1,37 @@
+WEBVTT
+
+00:00:00.270 --> 00:00:04.929
+At shift change, an unresolved issue can be buried across two records.
+
+00:00:05.079 --> 00:00:07.183
+Maintenance Handoff bridges that gap.
+
+00:00:07.970 --> 00:00:11.579
+The agent drafts one note from the shift log and the open work order.
+
+00:00:11.729 --> 00:00:16.266
+The incoming supervisor can check both sources before accepting the text.
+
+00:00:17.070 --> 00:00:18.931
+An edit clears the earlier approval.
+
+00:00:19.081 --> 00:00:22.161
+Only the new, accepted revision can be published.
+
+00:00:22.970 --> 00:00:31.413
+Same tool. Same work order. With a prepare-only task, AgntID denies the append even though the recorded policy flag is positive.
+
+00:00:32.203 --> 00:00:35.340
+With approved publication, the action gets through.
+
+00:00:35.490 --> 00:00:39.621
+The tracker independently confirms one saved note with the reviewed text.
+
+00:00:40.437 --> 00:00:44.812
+The other work order is denied. A repeat returns the original note ID.
+
+00:00:44.962 --> 00:00:46.912
+There is still exactly one note.
+
+00:00:47.703 --> 00:00:51.811
+Open the interactive replay to inspect every decision and the saved record.

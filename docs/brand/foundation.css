@@ -1,0 +1,83 @@
+@font-face { font-family: Inter; src: url(inter.woff2) format("woff2"); font-weight: 400 800; font-display: swap; }
+@font-face { font-family: "Space Grotesk"; src: url(space-grotesk.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "IBM Plex Mono"; src: url(plex-mono.woff2) format("woff2"); font-weight: 500; font-display: swap; }
+
+:root {
+  --font: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --display: "Space Grotesk", Inter, system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", monospace;
+  --ink: #182129;
+  --navy: #141d27;
+  --navy-deep: #0e151e;
+  --orange: #ff8e5f;
+  --orange-light: #ffd1bc;
+  --mint: #83eac2;
+  --paper: #f2f1ed;
+  --white: #fdfcfa;
+  --focus: #2a78ba;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body, h1, h2, h3, p { margin: 0; }
+body { font-family: var(--font); }
+a { color: inherit; }
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
+.skip-link {
+  position: fixed; top: 1rem; left: 1rem; z-index: 8; translate: 0 -200%;
+  background: var(--white); color: var(--ink); padding: .6rem 1rem; border-radius: .4rem;
+}
+.skip-link:focus { translate: none; }
+.wordmark {
+  display: inline-flex; gap: .68rem; align-items: center; text-decoration: none;
+  font: 600 1.075rem/1 var(--display); letter-spacing: -.035em; color: inherit;
+}
+.wordmark img { width: 33px; height: 33px; flex: 0 0 auto; }
+.wordmark strong { font-weight: 700; }
+.micro {
+  font: 500 .67rem/1.35 var(--mono); text-transform: uppercase; letter-spacing: .08em;
+}
+.trace-flow {
+  --trace-idle: #334350;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+  list-style: none; margin: 0; padding: 0;
+}
+.trace-flow li {
+  --trace-node: #a9bac8;
+  position: relative; min-width: 0; color: var(--trace-node); display: grid; justify-items: center;
+  text-align: center; align-content: start; gap: .4rem; padding: 0 .15rem;
+}
+.trace-flow li::before {
+  content: ""; position: absolute; width: 100%; height: 2px; transform: translateX(-50%);
+  left: 0; top: 12px; background: var(--trace-idle);
+}
+.trace-flow li:first-child::before { display: none; }
+.trace-flow li[data-state="passed"], .trace-flow li[data-state="terminal"] { --trace-node: #83eac2; }
+.trace-flow li:is([data-state="denied"],[data-state="failed"]) { --trace-node: #ffab83; }
+.trace-flow li[data-state="pending"] { --trace-node: #9aaaba; }
+.trace-flow li[data-state="passed"]::before, .trace-flow li[data-state="terminal"]::before,
+.trace-flow li:is([data-state="denied"],[data-state="failed"])::before { background: var(--trace-node); }
+.trace-node {
+  position: relative; display: grid; place-items: center; width: 26px; height: 26px;
+  color: var(--trace-node); background: #17232e; border: 1px solid currentColor; border-radius: 6px;
+  font: 500 .83rem/1 var(--mono);
+}
+.trace-flow li:is([data-state="terminal"],[data-state="denied"],[data-state="failed"]) .trace-node {
+  color: #13202a; border-color: var(--trace-node); background: var(--trace-node);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--trace-node) 18%, transparent);
+}
+.trace-flow li[data-state="pending"] .trace-node { color: #8b9cad; border-color: #536473; border-style: dashed; }
+.trace-flow .trace-label { font: 600 .72rem/1.2 var(--font); }
+.trace-flow .trace-status { color: #a9bac8; font: 500 .58rem/1.2 var(--mono); }
+.trace-flow li:is([data-state="terminal"],[data-state="denied"],[data-state="failed"]) .trace-node {
+  animation: trace-arrival .38s cubic-bezier(.15,.85,.2,1) backwards;
+}
+@keyframes trace-arrival { from { scale: .72; opacity: .5; } to { scale: 1; opacity: 1; } }
+@media (max-width: 530px) {
+  .trace-flow .trace-label { font-size: .62rem; }
+  .trace-flow .trace-status { font-size: .55rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .001ms !important; transition-duration: .001ms !important; }
+}

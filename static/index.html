@@ -3,26 +3,30 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f6f2">
-  <title>Maintenance Handoff</title>
+  <meta name="theme-color" content="#141d27">
+  <title>Maintenance Handoff · Shift desk</title>
+  <link rel="icon" href="/brand/mark.png" type="image/png">
+  <link rel="stylesheet" href="/brand/foundation.css">
   <link rel="stylesheet" href="/static/style.css">
+  <script src="/brand/trace.js" defer></script>
   <script src="/static/app.js" defer></script>
 </head>
 <body>
+  <a class="skip-link" href="#desk" id="skip-app">Skip to handoff</a>
   <header class="masthead">
     <div class="container masthead-inner">
-      <a href="/" class="brand"><span class="mark" aria-hidden="true">⇄</span><span>Maintenance <b>Handoff</b></span></a>
+      <a href="/" class="wordmark"><img src="/brand/mark.png" alt=""><span>Maintenance <strong>Handoff</strong></span></a>
       <div class="masthead-actions">
-        <span class="environment"><i></i><span id="environment-label">Sandbox</span></span>
-        <button class="quiet" id="rehearse">New handoff</button>
-        <button class="quiet" id="signout" hidden>Sign out</button>
+        <span class="environment micro"><i aria-hidden="true"></i><span id="environment-label">Sandbox</span></span>
+        <button class="quiet header-action" id="rehearse"><span aria-hidden="true">+</span> New handoff</button>
+        <button class="quiet header-action" id="signout" hidden>Sign out</button>
       </div>
     </div>
   </header>
   <main class="container worksite" id="worksite-view" hidden>
     <section class="hero">
       <div><span class="eyebrow" id="worksite-name">Worksite</span><h1>Handoff queue</h1><p id="worksite-viewer"></p></div>
-      <button class="quiet" type="button" id="create-case" hidden>Assign a handoff</button>
+      <button class="primary" type="button" id="create-case" hidden>Assign a handoff</button>
     </section>
     <div class="notice" id="queue-notice" role="status" hidden></div>
     <section class="panel worksite-panel" id="intake" hidden>
@@ -41,16 +45,22 @@
     </section>
     <section class="panel worksite-panel">
       <div class="section-head"><div><h2>Recent handoffs</h2></div><a class="quiet" id="export-metrics" href="/api/worksite/metrics" hidden>Export pilot metrics</a></div>
+      <label class="queue-search" for="search-handoffs" id="search-label" hidden>Find a recent handoff
+        <input type="search" id="search-handoffs" placeholder="Title, work-order ID, or line">
+      </label>
       <div id="worksite-cases"></div>
     </section>
   </main>
   <main class="container" id="desk">
-    <nav class="route" aria-label="Desk navigation"><a href="/" id="queue-link" hidden>Handoff queue</a><b id="desk-label">Packaging operations</b><span aria-hidden="true">/</span> Shift desk <a href="#proof-title">Runtime evidence ↓</a></nav>
-    <section class="hero" aria-labelledby="case-title">
+    <nav class="route" aria-label="Desk navigation">
+      <div class="breadcrumb"><a href="/" id="queue-link" hidden>Handoff queue</a><b id="desk-label">Packaging operations</b><span aria-hidden="true">/</span> Shift desk</div>
+      <div class="jump-links"><a href="#draft-title">Review</a><a href="#proof-title">AgntID trace <span aria-hidden="true">↓</span></a></div>
+    </nav>
+    <section class="hero case-hero" aria-labelledby="case-title">
       <div>
         <div class="eyebrow"><span id="case-area">LINE 02</span><span class="divider"></span><span id="case-id">OPEN WORK ORDER</span></div>
         <h1 id="case-title">Carton label alignment</h1>
-        <p>Carry an unresolved maintenance issue into the next shift with a reviewed, source-linked work-order note.</p>
+        <p>Review and publish a follow-up for the incoming shift.</p>
       </div>
       <div class="hero-side">
         <div class="transfer" id="transfer" aria-label="Shift owners"></div>
@@ -61,14 +71,14 @@
     <section class="workspace" aria-label="Handoff review">
       <section class="panel sources" aria-labelledby="sources-title">
         <div class="section-head">
-          <div><h2 id="sources-title">Source records</h2><p>Reference material for the follow-up</p></div>
+          <div><span class="section-kicker micro">Context</span><h2 id="sources-title">Source records</h2></div>
           <span class="count">2 records</span>
         </div>
         <div id="sources"><p class="muted">Loading records…</p></div>
       </section>
       <section class="panel compose" aria-labelledby="draft-title">
         <div class="section-head">
-          <div><h2 id="draft-title">Supervisor review</h2><p id="review-subtitle">Prepare the next shift’s note.</p></div>
+          <div><span class="section-kicker micro">Handoff</span><h2 id="draft-title">Supervisor review</h2><p id="review-subtitle">Prepare the next shift’s note.</p></div>
           <span class="status" id="review-status">Awaiting draft</span>
         </div>
         <div id="draft-card" class="draft-card"></div>
@@ -77,8 +87,15 @@
     </section>
     <section class="panel proof" aria-labelledby="proof-title">
       <div class="section-head">
-        <div><h2 id="proof-title">Runtime evidence</h2><p>AgntID decisions matched to independently read tracker records</p></div>
+        <div><span class="section-kicker micro">Enforcement</span><h2 id="proof-title">AgntID runtime trace</h2><p>Runtime decisions and the independently read tracker outcome.</p></div>
         <div class="section-actions"><span class="count" id="note-count">0 saved notes</span><button class="quiet" id="refresh-delivery" hidden>Refresh delivery</button><a class="quiet" id="export" hidden>Export audit JSON</a></div>
+      </div>
+      <div class="live-monitor" id="live-monitor">
+        <div class="live-path">
+          <div class="trace-header" role="status"><span class="micro" id="live-caption">Awaiting action</span><span class="trace-badge micro" id="live-verdict">Ready</span></div>
+          <div id="live-trace"></div>
+        </div>
+        <div class="live-tracker" id="live-tracker"><span class="micro">Tracker notes</span><div id="live-effect">—</div><span id="live-note">No verified write</span></div>
       </div>
       <div class="case-grid" id="cases"></div>
       <div id="evidence"></div>
@@ -88,6 +105,6 @@
       <div id="history"></div>
     </section>
   </main>
-  <footer class="container footer"><span>Maintenance Handoff</span><span id="footer-context">Synthetic data · AgntID Agent Security Challenge</span></footer>
+  <footer class="container footer"><a class="wordmark" href="/"><img src="/brand/mark.png" alt=""><span>Maintenance <strong>Handoff</strong></span></a><span id="footer-context">Fictional worksite · AgntID Agent Security Challenge</span></footer>
 </body>
 </html>

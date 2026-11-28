@@ -4,7 +4,7 @@
 
 In a multi-shift packaging plant, an open maintenance issue often starts in a shift log and lives in a separate work-order queue. Maintenance Handoff reads both records, drafts a source-linked follow-up, and lets the incoming supervisor accept the exact revision. The agent then requests a single append to the reviewed work order through AgntID.
 
-[Explore the recorded verification](https://tushartechs.github.io/maintenance-handoff/) · [Watch the demo](https://github.com/TusharTechs/maintenance-handoff/releases/tag/v0.2.0) · [Inspect the verified live run](evidence/verification-v2.json)
+[Play the interactive AgntID proof](https://tushartechs.github.io/maintenance-handoff/) · [Watch the 53-second film](https://github.com/TusharTechs/maintenance-handoff/releases/tag/v0.4.0) · [Inspect the verified live run](evidence/verification-v2.json)
 
 ## One work order, two task purposes
 
@@ -17,7 +17,7 @@ The prepare-only task and approved publish used the same tool, destination, hand
 | Publish approved revision | `WO-1042` | **Allow** through upstream · `audit-876934c986b6` | 0 → 1 · `NOTE-77A226EF` |
 | Retry approved publication | `WO-1042` | **Allow** through upstream | 1 → 1 · same note ID |
 
-The application separately blocked publication before approval, cleared approval when the accepted draft changed, and refused an attempt to accept the stale digest. Revision 2 required fresh acceptance. The narrated video shows a separate [browser rehearsal with matching receipts](evidence/recorded-v2.json).
+The application blocked publication before approval, cleared approval when the accepted draft changed, and refused the stale digest. Revision 2 required fresh acceptance. The film shows the same run and the saved note. The live desk can compare the reviewed drafts and inspect each decision's trace.
 
 ## Product workflow
 
