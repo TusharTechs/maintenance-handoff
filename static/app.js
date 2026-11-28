@@ -165,8 +165,12 @@ function renderReview() {
     actions.innerHTML = button("Generate sourced draft", "draft", "primary");
     return;
   }
+  const revisionEvent = state.review_history?.findLast((entry) =>
+    entry.version === handoff.version && entry.action !== "accepted"
+  );
+  const origin = revisionEvent ? (revisionEvent.action === "drafted" ? "AI draft" : "Supervisor edit") : "Review record";
   card.innerHTML = '<p>' + linkSources(handoff.draft, sources) + '</p><span class="meta">Revision ' +
-    handoff.version + ' · ' + (handoff.version === 1 ? 'AI draft' : 'Review record') + '</span>';
+    handoff.version + ' · ' + origin + '</span>';
   if (!handoff.accepted_by) {
     badge.textContent = "Needs approval";
     subtitle.textContent = "The incoming supervisor checks the exact text.";

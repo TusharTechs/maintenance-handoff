@@ -17,7 +17,7 @@ The prepare-only task and approved publish used the same tool, destination, hand
 | Publish approved revision | `WO-1042` | **Allow** through upstream · `audit-876934c986b6` | 0 → 1 · `NOTE-77A226EF` |
 | Retry approved publication | `WO-1042` | **Allow** through upstream | 1 → 1 · same note ID |
 
-The application separately blocked publication before approval, cleared approval when the accepted draft changed, and refused an attempt to accept the stale digest. Revision 2 required fresh acceptance. The narrated video shows a separate browser rehearsal with its own trace IDs.
+The application separately blocked publication before approval, cleared approval when the accepted draft changed, and refused an attempt to accept the stale digest. Revision 2 required fresh acceptance. The narrated video shows a separate [browser rehearsal with matching receipts](evidence/recorded-v2.json).
 
 ## Product workflow
 

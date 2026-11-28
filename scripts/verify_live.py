@@ -34,9 +34,13 @@ def verify(base_url):
     state = call(f"{route}/accept", "POST", {"digest": old_digest})
     assert state["handoff"]["accepted_by"] == state["incoming"]
 
-    draft = (
+    supervisor_draft = (
         "Carton label alignment drift was observed at 09:20 and 10:05 on lane P-02 [SL-018]. "
         "The open work order needs follow-up from the incoming shift [WO-1042]."
+    )
+    draft = supervisor_draft if draft != supervisor_draft else (
+        "Lane P-02 had carton label alignment drift at 09:20 and 10:05 [SL-018]. "
+        "Follow-up on the open work order is pending with the incoming shift [WO-1042]."
     )
     state = call(f"{route}/edit", "POST", {"digest": old_digest, "draft": draft})
     assert not state["handoff"]["accepted_by"] and state["handoff"]["version"] == 2
@@ -60,6 +64,7 @@ def verify(base_url):
     assert deny["before"] == deny["after"] == 0 and not state["notes"], state
     deny_audit = deny.get("runtime_audit") or {}
     assert deny_audit.get("result") == "denied" and deny_audit.get("allowed") is False, deny
+    assert deny_audit.get("policy_allowed") is False, deny
     assert deny_audit.get("terminal_stage") in {"intent", "policy"}, deny
 
     state = call(f"{route}/publish", "POST")
@@ -68,6 +73,7 @@ def verify(base_url):
     assert allow["status"] == "written" and (allow["before"], allow["after"]) == (0, 1), allow
     allow_audit = allow.get("runtime_audit") or {}
     assert allow_audit.get("allowed") is True and allow_audit.get("event_id"), allow
+    assert allow_audit.get("policy_allowed") is True, allow
     assert allow_audit["action"] == deny_audit["action"], (allow_audit, deny_audit)
     assert (allow["work_order_id"], allow["revision"], allow["review_fingerprint"], allow_audit["action"]) == (
         intent_deny["work_order_id"], intent_deny["revision"], intent_deny["review_fingerprint"], intent_deny["runtime_audit"]["action"]
