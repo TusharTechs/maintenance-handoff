@@ -1,0 +1,26 @@
+.watch { width: min(1040px, calc(100% - 38px)); padding-block: 24px 44px; }
+.watch-heading { margin-bottom: 12px; }
+.watch-heading h1 { margin-top: 4px; font: 700 clamp(1.8rem, 4.5vw, 3rem)/1.05 var(--display); letter-spacing: -.055em; }
+.watch-heading p { color: #52616c; margin-top: 5px; font-size: .87rem; }
+#final-video {
+  display: block; width: 100%; max-height: 72dvh; aspect-ratio: 16/9;
+  background: #111b25; border: 1px solid #293947; border-radius: 8px;
+}
+.watch-actions { display: flex; gap: 7px; flex-wrap: wrap; margin: 12px 0; }
+.film-chapters {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px;
+}
+.film-chapters[hidden] { display: none; }
+.film-chapters button {
+  border: 1px solid #d5d5ca; background: #faf8f2; color: #253543; padding: 8px 9px;
+  text-align: left; border-radius: 5px; font-size: .76rem; font-weight: 650;
+}
+.film-chapters button:hover { border-color: #af674a; background: #fff1e8; }
+.film-chapters time { margin-right: 3px; font: 500 .66rem/1 var(--mono); color: #7c4029; }
+@media (max-width: 590px) {
+  .watch { padding-block: 17px 23px; }
+  .film-chapters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 398px) {
+  .header-button { padding-inline: 7px; font-size: .66rem; }
+}

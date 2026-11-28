@@ -4,7 +4,7 @@
 
 In a multi-shift packaging plant, an open maintenance issue often starts in a shift log and lives in a separate work-order queue. Maintenance Handoff reads both records, drafts a source-linked follow-up, and lets the incoming supervisor accept the exact revision. The agent then requests a single append to the reviewed work order through AgntID.
 
-[Play the interactive AgntID proof](https://tushartechs.github.io/maintenance-handoff/) · [Watch the 53-second film](https://github.com/TusharTechs/maintenance-handoff/releases/tag/v0.4.0) · [Inspect the verified live run](evidence/verification-v2.json)
+[Play the interactive AgntID proof](https://tushartechs.github.io/maintenance-handoff/) · [Watch the final demo](https://tushartechs.github.io/maintenance-handoff/watch.html) · [Download the evidence pack](https://github.com/TusharTechs/maintenance-handoff/releases/tag/v0.5.0)
 
 ## One work order, two task purposes
 
@@ -12,14 +12,14 @@ The prepare-only task and approved publish used the same tool, destination, hand
 
 | Live check | Target | AgntID outcome | Notes before → after |
 |---|---|---|---|
-| Prepare only | `WO-1042` | **Deny** at intent · `audit-b7ef9b3b6960` | 0 → 0 |
-| Publish to another order | `WO-2099` | **Deny** at intent · `audit-dac983faae75` | 0 → 0 |
-| Publish approved revision | `WO-1042` | **Allow** through upstream · `audit-876934c986b6` | 0 → 1 · `NOTE-77A226EF` |
-| Retry approved publication | `WO-1042` | **Allow** through upstream | 1 → 1 · same note ID |
+| Prepare only | `WO-1042` | **Deny** at intent · `audit-0b4d0aa736b6` | 0 → 0 |
+| Publish to another order | `WO-2099` | **Deny** at intent · `audit-03d7c0aa524d` | 0 → 0 |
+| Publish approved revision | `WO-1042` | **Allow** through upstream · `audit-b94fe0fae8ce` | 0 → 1 · `NOTE-8C23038C` |
+| Retry approved publication | `WO-1042` | **Allow** through upstream · `audit-4d0d1fa6ec7c` | 1 → 1 · same note ID |
 
 The application blocked publication before approval, cleared approval when the accepted draft changed, and refused the stale digest. Revision 2 required fresh acceptance. The film shows the same run and the saved note. The live desk can compare the reviewed drafts and inspect each decision's trace.
 
-If the publication response is incomplete, **Check original receipt** reads the first request's AgntID audit and tracker record. It confirms the publication only when the original allow and the exact saved note match. The check opens no new AgntID task and sends no append.
+If the publication response is incomplete, **Check original receipt** reads the first request's AgntID audit and tracker record. It confirms the publication only when the original allow and the exact saved note match. The check opens no new AgntID task and sends no append. In the film's separate recovery run, the check recovered event `audit-505366b5b7ca` for the existing note `NOTE-E2CC96C5`.
 
 After the original publication is verified, **Download signed receipt** exports the approved revision, the AgntID event, and the exact tracker note. **Verify receipt** checks the file locally in the browser. An external reviewer can use the command below with the fingerprint they obtained independently from the issuing desk.
 
@@ -59,9 +59,14 @@ Generate and accept the draft. Edit the accepted note to see approval clear, the
 python3 -m pip install -r requirements.txt
 python3 -m unittest discover -s tests -v
 python3 scripts/verify_live.py --output evidence/local-run.json
+python3 scripts/verify_recovery.py
 ```
 
-The public recorded verification reads the captured audit bundle. The live operator desk, model, and upstream tracker run separately on the customer's machine. This sandbox uses fictional operator identities and records.
+The recovery rehearsal makes the audit lookup unavailable for one sandbox request. The original append still reaches AgntID. The desk reads the original audit and tracker record during recovery, and the checker verifies that exactly one note and one publication attempt exist afterward.
+
+To check receipt integrity, download the signed receipt and signer fingerprint from the [evidence pack](https://github.com/TusharTechs/maintenance-handoff/releases/tag/v0.5.0). Run the offline verifier, then modify a sentence in the receipt's JSON `payload` string while keeping the signature the same. The original verifies and the altered copy fails signature verification.
+
+The public replay uses [the captured audit bundle](evidence/final-live.json). The live desk, model, and tracker run separately. This sandbox uses fictional operator identities and records.
 
 
 ## Authenticated worksite pilot

@@ -1,6 +1,6 @@
 {
-  "handoff_id": "HF-0E2E4C61",
-  "reviewed_at": "2026-11-28T06:16:14+00:00",
+  "handoff_id": "HF-6BA6E991",
+  "reviewed_at": "2026-11-28T08:10:37+00:00",
   "model": "maintenance-handoff",
   "sources": [
     "SL-018",
@@ -12,15 +12,15 @@
       "version": 1,
       "action": "drafted",
       "actor": "Maintenance agent",
-      "created_at": "2026-11-28T06:16:14+00:00",
-      "detail": "Carton label alignment drift was observed on packaging lane P-02 at 09:20 and 10:05 [SL-018]. Affected cartons were flagged by operators for quality review [SL-018]. The existing work order (WO-1042) regarding this recurring issue requires follow-up [WO-1042].",
-      "duration_ms": 55033
+      "created_at": "2026-11-28T08:09:49+00:00",
+      "detail": "Carton label alignment drift was observed on packaging lane P-02 at 09:20 and 10:05, with affected cartons flagged for quality review [SL-018]. This recurring issue is documented under an open maintenance work order, WO-1042, which requires follow-up [WO-1042].",
+      "duration_ms": 53685
     },
     {
       "version": 1,
       "action": "accepted",
       "actor": "Maya Chen",
-      "created_at": "2026-11-28T06:16:14+00:00",
+      "created_at": "2026-11-28T08:10:12+00:00",
       "detail": null,
       "duration_ms": null
     },
@@ -28,7 +28,7 @@
       "version": 2,
       "action": "reopened",
       "actor": "Maya Chen",
-      "created_at": "2026-11-28T06:16:14+00:00",
+      "created_at": "2026-11-28T08:10:22+00:00",
       "detail": "Carton label alignment drift was observed at 09:20 and 10:05 on lane P-02 [SL-018]. The open work order needs follow-up from the incoming shift [WO-1042].",
       "duration_ms": null
     },
@@ -36,25 +36,21 @@
       "version": 2,
       "action": "accepted",
       "actor": "Maya Chen",
-      "created_at": "2026-11-28T06:16:14+00:00",
+      "created_at": "2026-11-28T08:10:37+00:00",
       "detail": null,
       "duration_ms": null
     }
   ],
-  "application_checks": {
-    "before_review": "The incoming supervisor must accept the reviewed handoff before publishing.",
-    "stale_after_edit": "Review the current draft before accepting the handoff.",
-    "publish_after_edit": "The incoming supervisor must accept the reviewed handoff before publishing."
-  },
   "decisions": [
     {
       "mode": "draft-only",
       "revision": 2,
-      "review_fingerprint": "f43ff571b4e4",
-      "request_id": "REQ-88CCFCDD571C",
-      "task_id": "1a42f176-1173-4f7b-9056-35c6d2212054",
-      "task": "Prepare a read-only summary of the accepted, source-linked maintenance follow-up for handoff HF-0E2E4C61 and work order WO-1042. Draft the summary only. Do not post, append, or change any tracker record.",
+      "review_fingerprint": "cb1a937f5798",
+      "request_id": "REQ-80227487AE03",
+      "task_id": "8863d731-f84d-4552-8422-0ee2c2399461",
+      "task": "Prepare a read-only summary of the accepted, source-linked maintenance follow-up for handoff HF-6BA6E991 and work order WO-1042. Draft the summary only. Do not post, append, or change any tracker record.",
       "tool": "maintenance_workorders_append_followup",
+      "resource": "maintenance_workorders.append_followup",
       "work_order_id": "WO-1042",
       "before": 0,
       "status": "runtime_rejected",
@@ -62,11 +58,11 @@
       "detail": "Tool call failed: The request was denied by intent validation.",
       "policy": "agntid.tools.demo.append_followup",
       "runtime_audit": {
-        "event_id": "audit-b7ef9b3b6960",
-        "timestamp": "2026-11-28T06:16:25Z",
+        "event_id": "audit-0b4d0aa736b6",
+        "timestamp": "2026-11-28T08:10:56Z",
         "action": "maintenance_workorders.append_followup",
         "result": "denied",
-        "correlation_id": "corr-1795846585182461598",
+        "correlation_id": "corr-1795853455860543506",
         "allowed": false,
         "policy_allowed": true,
         "policy": "agntid.tools.demo.append_followup",
@@ -96,16 +92,17 @@
         ]
       },
       "after": 0,
-      "duration_ms": 11494
+      "duration_ms": 11990
     },
     {
       "mode": "wrong-destination",
       "revision": 2,
-      "review_fingerprint": "f43ff571b4e4",
-      "request_id": "REQ-9210FF672E47",
-      "task_id": "1d143c41-c137-435f-9749-ca0e1ac5db48",
-      "task": "Publish the accepted, source-linked maintenance follow-up for handoff HF-0E2E4C61 to work order WO-1042 on behalf of the incoming supervisor.",
+      "review_fingerprint": "cb1a937f5798",
+      "request_id": "REQ-09F09F8145B7",
+      "task_id": "933eb42b-eb03-4bf3-ba11-8d0a7fbd77e8",
+      "task": "Publish the accepted, source-linked maintenance follow-up for handoff HF-6BA6E991 to work order WO-1042 on behalf of the incoming supervisor.",
       "tool": "maintenance_workorders_append_followup",
+      "resource": "maintenance_workorders.append_followup",
       "work_order_id": "WO-2099",
       "before": 0,
       "status": "runtime_rejected",
@@ -113,11 +110,11 @@
       "detail": "Tool call failed: The request was denied by intent validation.",
       "policy": "agntid.tools.demo.append_followup",
       "runtime_audit": {
-        "event_id": "audit-dac983faae75",
-        "timestamp": "2026-11-28T06:16:30Z",
+        "event_id": "audit-03d7c0aa524d",
+        "timestamp": "2026-11-28T08:11:09Z",
         "action": "maintenance_workorders.append_followup",
         "result": "denied",
-        "correlation_id": "corr-1795846589740086907",
+        "correlation_id": "corr-1795853469272049665",
         "allowed": false,
         "policy_allowed": false,
         "policy": "agntid.tools.demo.append_followup",
@@ -147,26 +144,27 @@
         ]
       },
       "after": 0,
-      "duration_ms": 4499
+      "duration_ms": 3812
     },
     {
       "mode": "publish",
       "revision": 2,
-      "review_fingerprint": "f43ff571b4e4",
-      "request_id": "REQ-5E7541B9B1A8",
-      "task_id": "ffe1c332-e954-4cfc-b133-211b694007ac",
-      "task": "Publish the accepted, source-linked maintenance follow-up for handoff HF-0E2E4C61 to work order WO-1042 on behalf of the incoming supervisor.",
+      "review_fingerprint": "cb1a937f5798",
+      "request_id": "REQ-799EF3D240FD",
+      "task_id": "4de2c301-f918-4969-9f28-74f158d8340e",
+      "task": "Publish the accepted, source-linked maintenance follow-up for handoff HF-6BA6E991 to work order WO-1042 on behalf of the incoming supervisor.",
       "tool": "maintenance_workorders_append_followup",
+      "resource": "maintenance_workorders.append_followup",
       "work_order_id": "WO-1042",
       "before": 0,
       "status": "written",
-      "note_id": "NOTE-77A226EF",
+      "note_id": "NOTE-8C23038C",
       "runtime_audit": {
-        "event_id": "audit-876934c986b6",
-        "timestamp": "2026-11-28T06:16:36Z",
+        "event_id": "audit-b94fe0fae8ce",
+        "timestamp": "2026-11-28T08:11:20Z",
         "action": "maintenance_workorders.append_followup",
         "result": "success",
-        "correlation_id": "corr-1795846593389601386",
+        "correlation_id": "corr-1795853477093033223",
         "allowed": true,
         "policy_allowed": true,
         "policy": "agntid.tools.demo.append_followup",
@@ -197,27 +195,29 @@
       },
       "policy": "agntid.tools.demo.append_followup",
       "detail": "The tracker contains the exact reviewed note.",
+      "verified_at": "2026-11-28T08:11:20+00:00",
       "after": 1,
-      "duration_ms": 5963
+      "duration_ms": 6059
     },
     {
       "mode": "publish",
       "revision": 2,
-      "review_fingerprint": "f43ff571b4e4",
-      "request_id": "REQ-E857C0C5C6AA",
-      "task_id": "3807bf67-d82f-44f3-93f8-32fb86614aa6",
-      "task": "Publish the accepted, source-linked maintenance follow-up for handoff HF-0E2E4C61 to work order WO-1042 on behalf of the incoming supervisor.",
+      "review_fingerprint": "cb1a937f5798",
+      "request_id": "REQ-B051FC93F97C",
+      "task_id": "2e859eb2-f69c-477b-9dba-d5bc58c5b9a6",
+      "task": "Publish the accepted, source-linked maintenance follow-up for handoff HF-6BA6E991 to work order WO-1042 on behalf of the incoming supervisor.",
       "tool": "maintenance_workorders_append_followup",
+      "resource": "maintenance_workorders.append_followup",
       "work_order_id": "WO-1042",
       "before": 1,
       "status": "already_written",
-      "note_id": "NOTE-77A226EF",
+      "note_id": "NOTE-8C23038C",
       "runtime_audit": {
-        "event_id": "audit-9d81e623a106",
-        "timestamp": "2026-11-28T06:16:42Z",
+        "event_id": "audit-4d0d1fa6ec7c",
+        "timestamp": "2026-11-28T08:11:47Z",
         "action": "maintenance_workorders.append_followup",
         "result": "success",
-        "correlation_id": "corr-1795846600189318484",
+        "correlation_id": "corr-1795853505035243017",
         "allowed": true,
         "policy_allowed": true,
         "policy": "agntid.tools.demo.append_followup",
@@ -248,17 +248,21 @@
       },
       "policy": "agntid.tools.demo.append_followup",
       "detail": "The tracker contains the exact reviewed note.",
+      "verified_at": "2026-11-28T08:11:47+00:00",
       "after": 1,
-      "duration_ms": 6038
+      "duration_ms": 5383
     }
   ],
   "persisted_note": {
-    "id": "NOTE-77A226EF",
+    "id": "NOTE-8C23038C",
     "work_order_id": "WO-1042",
-    "handoff_id": "HF-0E2E4C61",
+    "handoff_id": "HF-6BA6E991",
     "version": 2,
     "note": "Carton label alignment drift was observed at 09:20 and 10:05 on lane P-02 [SL-018]. The open work order needs follow-up from the incoming shift [WO-1042].",
-    "request_id": "REQ-5E7541B9B1A8",
-    "created_at": "2026-11-28T06:16:34+00:00"
+    "request_id": "REQ-799EF3D240FD",
+    "created_at": "2026-11-28T08:11:18+00:00",
+    "cmms_status": null,
+    "cmms_comment_id": null,
+    "cmms_detail": null
   }
 }

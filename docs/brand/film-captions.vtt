@@ -1,37 +1,149 @@
 WEBVTT
 
-00:00:00.270 --> 00:00:04.929
-At shift change, an unresolved issue can be buried across two records.
+00:00:00.433 --> 00:00:06.685
+Same work order. Same tool. One request is
+denied, and the other saves exactly one note.
 
-00:00:05.079 --> 00:00:07.183
-Maintenance Handoff bridges that gap.
+00:00:06.951 --> 00:00:11.634
+I'm going to show you why, then see what
+happens when the confirmation goes missing.
 
-00:00:07.970 --> 00:00:11.579
-The agent drafts one note from the shift log and the open work order.
+00:00:12.267 --> 00:00:16.736
+Meet Maya, the incoming maintenance supervisor
+on a fictional packaging line.
 
-00:00:11.729 --> 00:00:16.266
-The incoming supervisor can check both sources before accepting the text.
+00:00:17.003 --> 00:00:22.476
+The shift log has two observations. The open
+work order has the follow-up. Maintenance
 
-00:00:17.070 --> 00:00:18.931
-An edit clears the earlier approval.
+00:00:22.476 --> 00:00:28.458
+Handoff turns both records into one short draft,
+with links back to where each fact came from.
 
-00:00:19.081 --> 00:00:22.161
-Only the new, accepted revision can be published.
+00:00:29.067 --> 00:00:34.015
+Maya accepts the draft, then tightens the
+wording. The edit clears her approval.
 
-00:00:22.970 --> 00:00:31.413
-Same tool. Same work order. With a prepare-only task, AgntID denies the append even though the recorded policy flag is positive.
+00:00:34.282 --> 00:00:38.454
+Here’s the difference between the versions. Maya
+accepts revision two.
 
-00:00:32.203 --> 00:00:35.340
-With approved publication, the action gets through.
+00:00:38.454 --> 00:00:41.375
+The approval follows the exact text she
+reviewed.
 
-00:00:35.490 --> 00:00:39.621
-The tracker independently confirms one saved note with the reviewed text.
+00:00:42.000 --> 00:00:47.813
+First, I ask the agent to prepare only, then
+send the append through live AgntID.
 
-00:00:40.437 --> 00:00:44.812
-The other work order is denied. A repeat returns the original note ID.
+00:00:48.213 --> 00:00:52.444
+Watch the intent stage. AgntID denies the write
+on
 
-00:00:44.962 --> 00:00:46.912
-There is still exactly one note.
+00:00:52.444 --> 00:00:56.928
+WO-1042 even though the recorded policy flag is
+true.
 
-00:00:47.703 --> 00:00:51.811
-Open the interactive replay to inspect every decision and the saved record.
+00:00:57.328 --> 00:01:02.736
+The request stops before it reaches the
+tracker. Zero notes before. Zero after.
+
+00:01:03.467 --> 00:01:09.364
+Now the approved task is to publish. The tool,
+work order, and reviewed revision are the same.
+
+00:01:09.631 --> 00:01:12.770
+This time the AgntID trace reaches Work orders.
+
+00:01:12.770 --> 00:01:17.512
+The tracker independently shows one note, with
+the exact approved text.
+
+00:01:18.233 --> 00:01:23.000
+The out-of-scope request to WO-2099 was also
+denied.
+
+00:01:23.267 --> 00:01:27.014
+And when I repeat the approved publish, watch
+the counter.
+
+00:01:27.014 --> 00:01:30.632
+One stays one. The tracker returns the original
+note ID.
+
+00:01:31.233 --> 00:01:34.449
+Here’s a different handoff. In this rehearsal, I
+made
+
+00:01:34.449 --> 00:01:37.664
+the audit lookup temporarily unavailable to the
+desk.
+
+00:01:37.931 --> 00:01:41.277
+The note reached the tracker, but the desk shows
+that the
+
+00:01:41.277 --> 00:01:44.565
+receipt is incomplete. Maya checks the original
+attempt.
+
+00:01:45.167 --> 00:01:50.073
+The check matches the original AgntID allow to
+the exact saved note.
+
+00:01:50.473 --> 00:01:53.506
+Same attempt. Same note ID. Still one note.
+
+00:01:53.506 --> 00:01:57.737
+The desk recovers the receipt without sending
+another write.
+
+00:01:58.467 --> 00:02:03.054
+Later, an auditor can download a signed receipt
+for the verified publication.
+
+00:02:03.321 --> 00:02:09.388
+It carries the approved revision, the AgntID
+event ID, and what the tracker actually saved.
+
+00:02:09.388 --> 00:02:14.189
+The browser checks the signature against the
+issuing desk’s fingerprint.
+
+00:02:14.800 --> 00:02:19.107
+I change just one sentence in a copy, to say
+the work order was closed.
+
+00:02:19.507 --> 00:02:22.297
+Same file format, same signer fingerprint.
+
+00:02:22.297 --> 00:02:26.150
+The signature fails. The untouched receipt still
+verifies.
+
+00:02:26.867 --> 00:02:30.253
+What did we learn? The policy flag, the final
+decision,
+
+00:02:30.253 --> 00:02:32.961
+and the saved note are three separate facts.
+
+00:02:33.567 --> 00:02:36.786
+We packaged the workflow as a private worksite
+pilot,
+
+00:02:36.786 --> 00:02:40.552
+with named roles and a planner export to measure
+handoff time.
+
+00:02:40.819 --> 00:02:45.917
+For the first site, the goal is a faster shift
+change with every published note traceable.
+
+00:02:46.533 --> 00:02:50.119
+Play the proof yourself. The replay, source
+code, and the
+
+00:02:50.119 --> 00:02:54.145
+original audit receipts are all available from
+the project page.

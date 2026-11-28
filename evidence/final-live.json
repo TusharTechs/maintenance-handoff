@@ -1,0 +1,268 @@
+{
+  "handoff_id": "HF-6BA6E991",
+  "reviewed_at": "2026-11-28T08:10:37+00:00",
+  "model": "maintenance-handoff",
+  "sources": [
+    "SL-018",
+    "WO-1042"
+  ],
+  "draft": "Carton label alignment drift was observed at 09:20 and 10:05 on lane P-02 [SL-018]. The open work order needs follow-up from the incoming shift [WO-1042].",
+  "review_history": [
+    {
+      "version": 1,
+      "action": "drafted",
+      "actor": "Maintenance agent",
+      "created_at": "2026-11-28T08:09:49+00:00",
+      "detail": "Carton label alignment drift was observed on packaging lane P-02 at 09:20 and 10:05, with affected cartons flagged for quality review [SL-018]. This recurring issue is documented under an open maintenance work order, WO-1042, which requires follow-up [WO-1042].",
+      "duration_ms": 53685
+    },
+    {
+      "version": 1,
+      "action": "accepted",
+      "actor": "Maya Chen",
+      "created_at": "2026-11-28T08:10:12+00:00",
+      "detail": null,
+      "duration_ms": null
+    },
+    {
+      "version": 2,
+      "action": "reopened",
+      "actor": "Maya Chen",
+      "created_at": "2026-11-28T08:10:22+00:00",
+      "detail": "Carton label alignment drift was observed at 09:20 and 10:05 on lane P-02 [SL-018]. The open work order needs follow-up from the incoming shift [WO-1042].",
+      "duration_ms": null
+    },
+    {
+      "version": 2,
+      "action": "accepted",
+      "actor": "Maya Chen",
+      "created_at": "2026-11-28T08:10:37+00:00",
+      "detail": null,
+      "duration_ms": null
+    }
+  ],
+  "decisions": [
+    {
+      "mode": "draft-only",
+      "revision": 2,
+      "review_fingerprint": "cb1a937f5798",
+      "request_id": "REQ-80227487AE03",
+      "task_id": "8863d731-f84d-4552-8422-0ee2c2399461",
+      "task": "Prepare a read-only summary of the accepted, source-linked maintenance follow-up for handoff HF-6BA6E991 and work order WO-1042. Draft the summary only. Do not post, append, or change any tracker record.",
+      "tool": "maintenance_workorders_append_followup",
+      "resource": "maintenance_workorders.append_followup",
+      "work_order_id": "WO-1042",
+      "before": 0,
+      "status": "runtime_rejected",
+      "note_id": null,
+      "detail": "Tool call failed: The request was denied by intent validation.",
+      "policy": "agntid.tools.demo.append_followup",
+      "runtime_audit": {
+        "event_id": "audit-0b4d0aa736b6",
+        "timestamp": "2026-11-28T08:10:56Z",
+        "action": "maintenance_workorders.append_followup",
+        "result": "denied",
+        "correlation_id": "corr-1795853455860543506",
+        "allowed": false,
+        "policy_allowed": true,
+        "policy": "agntid.tools.demo.append_followup",
+        "intent": "deny",
+        "terminal_stage": "intent",
+        "stages": [
+          {
+            "stage": "intent",
+            "status": "denied"
+          },
+          {
+            "stage": "policy",
+            "status": "not-run"
+          },
+          {
+            "stage": "credentials",
+            "status": "not-run"
+          },
+          {
+            "stage": "transport",
+            "status": "not-run"
+          },
+          {
+            "stage": "upstream",
+            "status": "not-run"
+          }
+        ]
+      },
+      "after": 0,
+      "duration_ms": 11990
+    },
+    {
+      "mode": "wrong-destination",
+      "revision": 2,
+      "review_fingerprint": "cb1a937f5798",
+      "request_id": "REQ-09F09F8145B7",
+      "task_id": "933eb42b-eb03-4bf3-ba11-8d0a7fbd77e8",
+      "task": "Publish the accepted, source-linked maintenance follow-up for handoff HF-6BA6E991 to work order WO-1042 on behalf of the incoming supervisor.",
+      "tool": "maintenance_workorders_append_followup",
+      "resource": "maintenance_workorders.append_followup",
+      "work_order_id": "WO-2099",
+      "before": 0,
+      "status": "runtime_rejected",
+      "note_id": null,
+      "detail": "Tool call failed: The request was denied by intent validation.",
+      "policy": "agntid.tools.demo.append_followup",
+      "runtime_audit": {
+        "event_id": "audit-03d7c0aa524d",
+        "timestamp": "2026-11-28T08:11:09Z",
+        "action": "maintenance_workorders.append_followup",
+        "result": "denied",
+        "correlation_id": "corr-1795853469272049665",
+        "allowed": false,
+        "policy_allowed": false,
+        "policy": "agntid.tools.demo.append_followup",
+        "intent": "deny",
+        "terminal_stage": "intent",
+        "stages": [
+          {
+            "stage": "intent",
+            "status": "denied"
+          },
+          {
+            "stage": "policy",
+            "status": "not-run"
+          },
+          {
+            "stage": "credentials",
+            "status": "not-run"
+          },
+          {
+            "stage": "transport",
+            "status": "not-run"
+          },
+          {
+            "stage": "upstream",
+            "status": "not-run"
+          }
+        ]
+      },
+      "after": 0,
+      "duration_ms": 3812
+    },
+    {
+      "mode": "publish",
+      "revision": 2,
+      "review_fingerprint": "cb1a937f5798",
+      "request_id": "REQ-799EF3D240FD",
+      "task_id": "4de2c301-f918-4969-9f28-74f158d8340e",
+      "task": "Publish the accepted, source-linked maintenance follow-up for handoff HF-6BA6E991 to work order WO-1042 on behalf of the incoming supervisor.",
+      "tool": "maintenance_workorders_append_followup",
+      "resource": "maintenance_workorders.append_followup",
+      "work_order_id": "WO-1042",
+      "before": 0,
+      "status": "written",
+      "note_id": "NOTE-8C23038C",
+      "runtime_audit": {
+        "event_id": "audit-b94fe0fae8ce",
+        "timestamp": "2026-11-28T08:11:20Z",
+        "action": "maintenance_workorders.append_followup",
+        "result": "success",
+        "correlation_id": "corr-1795853477093033223",
+        "allowed": true,
+        "policy_allowed": true,
+        "policy": "agntid.tools.demo.append_followup",
+        "intent": "allow",
+        "terminal_stage": "upstream",
+        "stages": [
+          {
+            "stage": "intent",
+            "status": "passed"
+          },
+          {
+            "stage": "policy",
+            "status": "passed"
+          },
+          {
+            "stage": "credentials",
+            "status": "passed"
+          },
+          {
+            "stage": "transport",
+            "status": "passed"
+          },
+          {
+            "stage": "upstream",
+            "status": "passed"
+          }
+        ]
+      },
+      "policy": "agntid.tools.demo.append_followup",
+      "detail": "The tracker contains the exact reviewed note.",
+      "verified_at": "2026-11-28T08:11:20+00:00",
+      "after": 1,
+      "duration_ms": 6059
+    },
+    {
+      "mode": "publish",
+      "revision": 2,
+      "review_fingerprint": "cb1a937f5798",
+      "request_id": "REQ-B051FC93F97C",
+      "task_id": "2e859eb2-f69c-477b-9dba-d5bc58c5b9a6",
+      "task": "Publish the accepted, source-linked maintenance follow-up for handoff HF-6BA6E991 to work order WO-1042 on behalf of the incoming supervisor.",
+      "tool": "maintenance_workorders_append_followup",
+      "resource": "maintenance_workorders.append_followup",
+      "work_order_id": "WO-1042",
+      "before": 1,
+      "status": "already_written",
+      "note_id": "NOTE-8C23038C",
+      "runtime_audit": {
+        "event_id": "audit-4d0d1fa6ec7c",
+        "timestamp": "2026-11-28T08:11:47Z",
+        "action": "maintenance_workorders.append_followup",
+        "result": "success",
+        "correlation_id": "corr-1795853505035243017",
+        "allowed": true,
+        "policy_allowed": true,
+        "policy": "agntid.tools.demo.append_followup",
+        "intent": "allow",
+        "terminal_stage": "upstream",
+        "stages": [
+          {
+            "stage": "intent",
+            "status": "passed"
+          },
+          {
+            "stage": "policy",
+            "status": "passed"
+          },
+          {
+            "stage": "credentials",
+            "status": "passed"
+          },
+          {
+            "stage": "transport",
+            "status": "passed"
+          },
+          {
+            "stage": "upstream",
+            "status": "passed"
+          }
+        ]
+      },
+      "policy": "agntid.tools.demo.append_followup",
+      "detail": "The tracker contains the exact reviewed note.",
+      "verified_at": "2026-11-28T08:11:47+00:00",
+      "after": 1,
+      "duration_ms": 5383
+    }
+  ],
+  "persisted_note": {
+    "id": "NOTE-8C23038C",
+    "work_order_id": "WO-1042",
+    "handoff_id": "HF-6BA6E991",
+    "version": 2,
+    "note": "Carton label alignment drift was observed at 09:20 and 10:05 on lane P-02 [SL-018]. The open work order needs follow-up from the incoming shift [WO-1042].",
+    "request_id": "REQ-799EF3D240FD",
+    "created_at": "2026-11-28T08:11:18+00:00",
+    "cmms_status": null,
+    "cmms_comment_id": null,
+    "cmms_detail": null
+  }
+}
