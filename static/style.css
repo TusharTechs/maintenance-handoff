@@ -65,6 +65,7 @@ h1 { margin: 7px 0 4px; font: 700 clamp(2.11rem, 5vw, 3.6rem)/1 var(--display); 
 .count, .status { display: inline-flex; align-items: center; gap: 4px; border-radius: 4px; font: 500 .64rem/1.35 var(--mono); padding: 5px 7px; background: #eaece8; color: #455663; }
 .status.review, .status.allow { background: var(--mint-surface); color: #245746; }
 .status.deny { background: #f9e0d1; color: #7e3b23; }
+.status.pending { background: #f7e9db; color: #79462e; }
 .source { position: relative; scroll-margin-top: 18px; border: 1px solid #e2e2da; border-radius: 5px; background: #f6f5f1; padding: 8px 10px 8px 13px; transition: background .2s, border-color .2s; }
 .source + .source { margin-top: 7px; }
 .source:target { background: #fff0e5; border-color: #cf805d; box-shadow: 0 0 0 3px #df916a29; }
@@ -77,6 +78,10 @@ h1 { margin: 7px 0 4px; font: 700 clamp(2.11rem, 5vw, 3.6rem)/1 var(--display); 
 .draft-card a, .saved-note a { color: #934024; text-decoration-thickness: 1px; text-underline-offset: 2px; }
 .draft-card label { color: var(--ink); font-size: .75rem; font-weight: 700; }
 .draft-card textarea { width: 100%; min-height: 100px; resize: vertical; background: white; color: var(--ink); border: 1px solid #a3aeb0; border-radius: 5px; padding: 8px; }
+.receipt-hint { display: grid; gap: 5px; margin-top: 3px; padding: 9px; border: 1px solid #e1c3a7; border-left: 3px solid #a76139; border-radius: 4px; background: #fbefe3; color: #653e2a; }
+.receipt-hint p { font-size: .74rem; }
+.receipt-facts { display: flex; gap: 5px; flex-wrap: wrap; }
+.receipt-facts span { padding: 3px 5px; border-radius: 3px; background: #f2e0cf; font: 500 .6rem/1.4 var(--mono); }
 .revision-changes { margin: 0; border-top: 1px solid #deded4; padding-top: 6px; }
 .revision-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 6px; }
 .revision-grid > div { min-width: 0; border: 1px solid #deded4; background: #fffdfa; padding: 7px; border-radius: 4px; }

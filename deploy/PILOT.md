@@ -28,6 +28,8 @@ Confirm anonymous worksite API calls return 401 and the HTTPS sign-in works. Cre
 
 If the model is unavailable, the assigned incoming supervisor can write the initial source-linked note manually. Acceptance and the AgntID publication check still apply. The review history identifies who wrote the draft.
 
+If a publication response is incomplete, the assigned incoming supervisor can use **Check original receipt**. The desk retains the original task and request IDs before transmission. The check reads AgntID's audit and the tracker record, and updates the existing receipt once they match. The case stays unverified if either is unavailable. This operation sends no write and schedules no new external delivery. If a recovered local note has no MaintainX delivery, consult the worksite owner and check the remote work order before making another delivery decision.
+
 ## Enable MaintainX only for approved internal orders
 
 Use a dedicated integration account and a site-owned API key. Confirm the organization, the numeric MaintainX ID for each approved internal work order, the integration user’s numeric ID, and the visibility of REST-created comments on a test order. The map file contains the exact local work-order allowlist as JSON keys and their numeric MaintainX IDs as values. Create separate private environment entries for `MAINTAINX_ORGANIZATION_ID`, `MAINTAINX_AUTHOR_ID`, `MAINTAINX_ORDER_MAP_PATH`, and `MAINTAINX_API_KEY_PATH`. [MaintainX REST API](https://api.getmaintainx.com/v1/docs)

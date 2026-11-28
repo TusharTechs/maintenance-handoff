@@ -151,9 +151,11 @@ class AuthenticatedPilotTest(TestCase):
         self.assertFalse(self.client.get(f"/api/handoff?id={handoff_id}").json()["capabilities"]["review"])
         self.assertEqual(self.post(route + "/accept", {"digest": original}).status_code, 403)
         self.assertEqual(self.post(route + "/publish").status_code, 403)
+        self.assertEqual(self.post(route + "/reconcile-publication", {"request_id": "other-request"}).status_code, 403)
 
         self.assertEqual(self.login("maya").status_code, 303)
         self.assertEqual(self.post(route + "/accept", {"digest": original}).json()["handoff"]["accepted_by"], "Maya")
+        self.assertEqual(self.post(route + "/reconcile-publication", {"request_id": "other-request"}).status_code, 409)
         self.assertEqual(self.post(route + "/verify-draft").status_code, 404)
         changed = self.post(route + "/edit", {
             "digest": original, "draft": "Observed movement at 14:15 [LOG-112]. Follow-up is pending [CMMS-2401]."

@@ -206,6 +206,12 @@ def list_worksite_cases(subject: str, planner: bool) -> list[dict]:
                              AND json_extract(d.evidence, '$.status') IN ('written', 'already_written')
                         ) THEN 'Verified in local tracker'
                         WHEN n.id IS NOT NULL THEN 'Needs runtime verification'
+                        WHEN (
+                             SELECT json_extract(d.evidence, '$.status') FROM decisions d WHERE d.handoff_id = h.id
+                             AND json_extract(d.evidence, '$.mode') = 'publish'
+                             AND json_extract(d.evidence, '$.revision') = h.version
+                             ORDER BY d.rowid DESC LIMIT 1
+                        ) IN ('pending', 'unverified') THEN 'Check publication'
                         WHEN h.accepted_by IS NOT NULL THEN 'Accepted'
                         WHEN h.draft IS NOT NULL THEN 'Needs approval'
                         ELSE 'Awaiting draft' END AS status
@@ -230,7 +236,8 @@ def worksite_metrics() -> list[sqlite3.Row]:
                       (SELECT COUNT(*) FROM review_history WHERE handoff_id = h.id AND action = 'reopened')
                           AS approvals_reopened,
                       n.created_at AS note_saved_at,
-                      (SELECT d.created_at FROM decisions d WHERE d.handoff_id = h.id
+                      (SELECT COALESCE(json_extract(d.evidence, '$.verified_at'), d.created_at)
+                       FROM decisions d WHERE d.handoff_id = h.id
                        AND json_extract(d.evidence, '$.note_id') = n.id
                        AND json_extract(d.evidence, '$.status') IN ('written', 'already_written')
                        ORDER BY d.rowid LIMIT 1) AS publication_verified_at,
@@ -374,7 +381,10 @@ def accept(handoff_id: str, digest: str, subject: str | None = None) -> None:
             record_review(conn, handoff_id, current["version"], "accepted", reviewer)
 
 
-def authorize_publication(handoff_id: str, version: int, review_digest: str, request_id: str, subject: str | None = None) -> None:
+def authorize_publication(
+    handoff_id: str, version: int, review_digest: str, request_id: str, subject: str | None = None,
+    *, attempt: dict | None = None,
+) -> None:
     """Reserve a short-lived write for a specific, still accepted revision."""
     expires = (datetime.now(timezone.utc) + timedelta(minutes=3)).isoformat(timespec="seconds")
     with database() as conn:
@@ -389,6 +399,11 @@ def authorize_publication(handoff_id: str, version: int, review_digest: str, req
             "INSERT INTO publication_requests (request_id, handoff_id, version, expires_at) VALUES (?, ?, ?, ?)",
             (request_id, handoff_id, version, expires),
         )
+        if attempt is not None:
+            conn.execute(
+                "INSERT INTO decisions VALUES (?, ?, ?, ?)",
+                (request_id, handoff_id, now(), json.dumps(attempt)),
+            )
 
 
 def close_publication(request_id: str) -> None:
@@ -449,21 +464,61 @@ def get_reviewed_note(handoff_id: str, work_order_id: str, version: int) -> dict
         return dict(row) if row else None
 
 
+def _enqueue_verified_delivery(conn, handoff_id: str, evidence: dict, remote_order_id: int | None) -> None:
+    audit = evidence.get("runtime_audit") or {}
+    if (remote_order_id is not None and evidence.get("note_id") and evidence["status"] in ("written", "already_written")
+            and audit.get("allowed") is True and audit.get("result") == "success" and audit.get("terminal_stage") == "upstream"):
+        conn.execute(
+            """INSERT INTO maintainx_outbox (note_id, remote_order_id, status, created_at, updated_at)
+               SELECT id, ?, 'queued', ?, ? FROM work_order_notes WHERE id = ? AND handoff_id = ?
+               ON CONFLICT(note_id) DO NOTHING""",
+            (remote_order_id, now(), now(), evidence["note_id"], handoff_id),
+        )
+
+
 def save_decision(handoff_id: str, request_id: str, evidence: dict, remote_order_id: int | None = None) -> None:
     with database() as conn:
         conn.execute(
             "INSERT INTO decisions VALUES (?, ?, ?, ?)",
             (request_id, handoff_id, now(), json.dumps(evidence)),
         )
-        audit = evidence.get("runtime_audit") or {}
-        if (remote_order_id is not None and evidence.get("note_id") and evidence["status"] in ("written", "already_written")
-                and audit.get("allowed") is True and audit.get("result") == "success" and audit.get("terminal_stage") == "upstream"):
-            conn.execute(
-                """INSERT INTO maintainx_outbox (note_id, remote_order_id, status, created_at, updated_at)
-                   SELECT id, ?, 'queued', ?, ? FROM work_order_notes WHERE id = ? AND handoff_id = ?
-                   ON CONFLICT(note_id) DO NOTHING""",
-                (remote_order_id, now(), now(), evidence["note_id"], handoff_id),
-            )
+        _enqueue_verified_delivery(conn, handoff_id, evidence, remote_order_id)
+
+
+def publication_attempt(handoff_id: str, request_id: str) -> tuple[dict, bool]:
+    with database() as conn:
+        row = conn.execute(
+            """SELECT d.evidence, EXISTS (
+                   SELECT 1 FROM publication_requests p WHERE p.request_id = d.request_id AND p.expires_at >= ?
+               ) AS active
+               FROM decisions d
+               WHERE d.handoff_id = ? AND d.request_id = ? AND json_extract(d.evidence, '$.mode') = 'publish'""",
+            (now(), handoff_id, request_id),
+        ).fetchone()
+    if row is None:
+        raise Conflict("No publication attempt matches this handoff and request.")
+    return json.loads(row["evidence"]), bool(row["active"])
+
+
+def finish_publication(handoff_id: str, evidence: dict, remote_order_id: int | None = None) -> dict:
+    """Settle the original attempt once, without overwriting a recorded final decision."""
+    request_id = evidence["request_id"]
+    with database() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        saved = conn.execute(
+            """UPDATE decisions SET evidence = ? WHERE request_id = ? AND handoff_id = ?
+               AND json_extract(evidence, '$.status') IN ('pending', 'unverified')""",
+            (json.dumps(evidence), request_id, handoff_id),
+        )
+        if saved.rowcount:
+            _enqueue_verified_delivery(conn, handoff_id, evidence, remote_order_id)
+            return evidence
+        row = conn.execute(
+            "SELECT evidence FROM decisions WHERE request_id = ? AND handoff_id = ?", (request_id, handoff_id)
+        ).fetchone()
+        if row is None:
+            raise Conflict("The original publication attempt is unavailable.")
+        return json.loads(row["evidence"])
 
 
 def next_delivery() -> dict | None:

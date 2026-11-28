@@ -15,6 +15,7 @@ const outcomes = {
   already_written: ["Allow", "allow", "AgntID"],
   runtime_rejected: ["Deny", "deny", "AgntID"],
   application_rejected: ["App blocked", "deny", "Handoff desk"],
+  pending: ["In progress", "pending", "Original request"],
   unverified: ["Unverified", "", "Incomplete evidence"],
 };
 
@@ -79,11 +80,17 @@ function selectedReceipt() {
     state.decisions.findLast((entry) => entry.status === "written") ?? state.decisions.at(-1);
 }
 
+function tracePurpose(entry) {
+  if (entry.status === "already_written") return "Repeat publish";
+  if (entry.status === "written" && entry.reconciled_at) return "Recovered original publication";
+  return cases.find((item) => item.mode === modeFor(entry))?.title;
+}
+
 function renderCases() {
   byId("cases").innerHTML = cases.map((scenario) => {
     const result = caseReceipt(scenario);
     const [label, tone] = result ? (outcomes[result.status] ?? outcomes.unverified) : ["Awaiting run", ""];
-    const count = result ? '<b>' + result.before + ' → ' + result.after + '</b> tracker notes' : 'No recorded decision';
+    const count = result ? '<b>' + result.before + ' → ' + (result.after ?? "—") + '</b> tracker notes' : 'No recorded decision';
     const control = result ? 'button type="button" aria-controls="live-monitor" data-trace="' +
       escapeHtml(result.request_id) + '" aria-pressed="' + (result === selectedReceipt()) + '"' : 'article';
     return '<' + control + ' class="case"><span class="case-head"><strong>' + scenario.title + '</strong>' +
@@ -104,17 +111,16 @@ function renderReceipt(entry) {
   ).join("") + '</ol>' : '';
   const revision = entry.revision ? '<dt>Reviewed revision</dt><dd>' + escapeHtml(entry.revision) +
     ' · ' + escapeHtml(entry.review_fingerprint) + '</dd>' : '';
+  const recovered = entry.reconciled_at ? '<dt>Receipt checked</dt><dd>' + escapeHtml(new Date(entry.reconciled_at).toLocaleString()) + '</dd>' : '';
   return '<details class="receipt"><summary>Inspect receipt</summary><p class="task">' + escapeHtml(entry.task) +
     '</p>' + stages + '<dl><dt>Request ID</dt><dd>' + escapeHtml(entry.request_id) +
     '</dd><dt>Task ID</dt><dd>' + escapeHtml(entry.task_id) + '</dd><dt>Action</dt><dd>' +
-    escapeHtml(entry.tool) + '</dd>' + revision + auditFields + '</dl></details>';
+    escapeHtml(entry.tool) + '</dd>' + revision + auditFields + recovered + '</dl></details>';
 }
 
 function renderLiveTrace(pending = false) {
   const entry = selectedReceipt();
-  const label = pending ? "Running work-order action" : entry ?
-    (entry.status === "already_written" ? "Repeat publish" : cases.find((item) => item.mode === modeFor(entry))?.title) :
-    "Awaiting work-order action";
+  const label = pending ? "Checking work-order action" : entry ? tracePurpose(entry) : "Awaiting work-order action";
   byId("live-caption").textContent = label;
   const verdict = byId("live-verdict");
   const [outcome, tone] = entry ? (outcomes[entry.status] ?? outcomes.unverified) : ["Ready", ""];
@@ -122,7 +128,7 @@ function renderLiveTrace(pending = false) {
   verdict.dataset.tone = pending ? "pending" : tone;
   const tracker = byId("live-tracker");
   tracker.dataset.committed = String(!pending && entry?.status === "written");
-  byId("live-effect").textContent = pending ? "…" : entry ? entry.before + " → " + entry.after : "—";
+  byId("live-effect").textContent = pending ? "…" : entry ? entry.before + " → " + (entry.after ?? "—") : "—";
   byId("live-note").textContent = pending ? "Awaiting tracker read" : entry?.note_id ?? "No verified write";
   HandoffTrace.render(byId("live-trace"), pending ? null : entry?.runtime_audit);
 }
@@ -139,14 +145,13 @@ function renderEvidence() {
   renderLiveTrace();
   const rows = decisions.map((entry) => {
     const [label, style, source] = outcomes[entry.status] ?? outcomes.unverified;
-    const scenario = cases.find((item) => item.mode === modeFor(entry));
-    const purpose = entry.status === "already_written" ? "Idempotent retry" : scenario?.title;
+    const purpose = tracePurpose(entry);
     return '<tr><td><button class="trace-link" type="button" aria-controls="live-monitor" data-trace="' +
       escapeHtml(entry.request_id) + '" aria-pressed="' + (entry === selectedReceipt()) + '">' +
       escapeHtml(purpose) + '</button><small class="work-id">' +
       escapeHtml(entry.work_order_id) + '</small></td><td><span class="status ' + style + '">' +
-      label + '</span><small>' + source + '</small></td><td><b>' + entry.before + ' → ' + entry.after +
-      '</b><small>' + escapeHtml(entry.note_id ?? "No note ID") + '</small></td><td>' + escapeHtml(entry.detail) +
+      label + '</span><small>' + source + '</small></td><td><b>' + entry.before + ' → ' + (entry.after ?? "—") +
+      '</b><small>' + escapeHtml(entry.note_id ?? "No verified note ID") + '</small></td><td>' + escapeHtml(entry.detail) +
       renderReceipt(entry) + '</td></tr>';
   }).join("");
   const deliveryLabels = {queued: "Queued for MaintainX", sending: "Sending to MaintainX", confirmed: "Confirmed in MaintainX",
@@ -154,7 +159,9 @@ function renderEvidence() {
   const ledger = notes.map((note) => {
     const delivery = deliveryLabels[note.cmms_status];
     const deliveryDetails = delivery ? '<p class="delivery"><span class="status">' + escapeHtml(delivery) + '</span> ' +
-      escapeHtml(note.cmms_comment_id ? "Comment #" + note.cmms_comment_id : note.cmms_detail) + '</p>' : '';
+      escapeHtml(note.cmms_comment_id ? "Comment #" + note.cmms_comment_id : note.cmms_detail) + '</p>' :
+      state.capabilities?.external_delivery && verifiedReceipt(note)
+        ? '<p class="delivery"><span class="status">MaintainX delivery needs review</span> No delivery was scheduled for this note.</p>' : '';
     return '<article class="saved-note"><h3>Tracker record <span class="note-id">' +
       escapeHtml(note.work_order_id) + ' · ' + escapeHtml(note.id) + '</span></h3><p>' +
       linkSources(note.note, state.sources) + '</p>' + deliveryDetails + '</article>';
@@ -205,14 +212,20 @@ function renderRevisionChanges(handoff, event) {
     '</p></div><div><b>Current draft</b><p>' + after + '</p></div></div></details>';
 }
 
-function noteIsVerified(note) {
-  return !!note && state.decisions.some((decision) =>
-    decision.note_id === note.id && ["written", "already_written"].includes(decision.status));
+function verifiedReceipt(note) {
+  if (!note) return null;
+  return state.decisions.find((entry) => entry.note_id === note.id && entry.status === "written") ??
+    state.decisions.findLast((entry) => entry.note_id === note.id && entry.status === "already_written");
+}
+
+function originalPublication(note) {
+  if (note) return state.decisions.find((entry) => entry.request_id === note.request_id);
+  return state.decisions.findLast((entry) => entry.mode === "publish" && entry.revision === state.handoff.version);
 }
 
 function renderWorkflow() {
   const {handoff, notes} = state;
-  const done = [!!handoff.draft, !!handoff.accepted_by, noteIsVerified(notes.at(-1))];
+  const done = [!!handoff.draft, !!handoff.accepted_by, !!verifiedReceipt(notes.at(-1))];
   const next = done.indexOf(false);
   byId("workflow-steps").innerHTML = ["Draft", "Accept", "Publish"].map((label, index) =>
     '<li class="' + (done[index] ? "done" : "") + '"' + (next === index ? ' aria-current="step"' : '') + '>' +
@@ -265,13 +278,39 @@ function renderReview() {
   }
   badge.classList.add("review");
   const note = notes.at(-1);
-  badge.textContent = !note ? "Accepted" : noteIsVerified(note) ? "Publication verified" : "Awaiting runtime verification";
+  const original = originalPublication(note);
+  const verified = !!verifiedReceipt(note);
+  const unresolved = original && ["pending", "unverified"].includes(original.status) && !verified;
+  badge.textContent = verified ? "Publication verified" : unresolved || note ? "Check publication" : "Accepted";
   subtitle.textContent = "Revision " + handoff.version + " accepted by " + handoff.accepted_by + ".";
-  actions.innerHTML = (canReview ? button(note ? "Verify saved note" : "Publish to " + state.work_order_id, "publish", "primary") +
-    (note ? "" : button("Edit accepted draft", "edit", "secondary")) : '') +
+  const receiptControl = button(verified ? "View verified receipt" : "Check original receipt",
+    verified ? "view-receipt" : "reconcile-publication", "primary");
+  const publishControl = !note && original?.status !== "pending" ?
+    button(unresolved ? "Retry approved publication" : "Publish to " + state.work_order_id, "publish", unresolved ? "secondary" : "primary") : "";
+  actions.innerHTML = ((unresolved && canReview) || verified ? receiptControl : "") +
+    (canReview ? publishControl + (!note && original?.status !== "pending" ? button("Edit accepted draft", "edit", "secondary") : "") : "") +
     (checks ? '<div class="scope-actions"><span>Live scope checks</span>' +
+    (verified ? button("Repeat publish", "publish", "secondary") : "") +
     button("Test prepare-only task", "verify-draft", "secondary") +
     button("Test other work order", "verify-boundary", "secondary") + '</div>' : '');
+  if (unresolved) {
+    const ledger = note ? "Note saved locally" : "No note observed";
+    const runtime = original.runtime_audit ? "AgntID event unmatched" : "AgntID receipt pending";
+    card.insertAdjacentHTML("beforeend", '<div class="receipt-hint"><strong>Publication receipt incomplete</strong>' +
+      '<div class="receipt-facts"><span>Tracker · ' + ledger + '</span><span>Runtime · ' + runtime + '</span></div>' +
+      '<p>Check the original attempt without sending another append.</p></div>');
+  } else if (note && !verified) {
+    card.insertAdjacentHTML("beforeend", '<div class="receipt-hint"><strong>Publication receipt unavailable</strong>' +
+      '<p>The note is saved locally. Ask the worksite owner to review the audit before sending it elsewhere.</p></div>');
+  }
+}
+
+function selectTrace(requestId) {
+  traceRequest = requestId;
+  byId("desk").querySelectorAll("button[data-trace]").forEach((button) =>
+    button.setAttribute("aria-pressed", String(button.dataset.trace === requestId))
+  );
+  renderLiveTrace();
 }
 
 function render() {
@@ -307,10 +346,21 @@ async function action(name) {
     if (editing) byId("draft-edit").focus();
     return;
   }
+  const currentNote = state.notes.at(-1);
+  if (name === "view-receipt") {
+    const verified = verifiedReceipt(currentNote);
+    selectTrace(verified?.request_id);
+    byId("proof-title").focus({preventScroll: true});
+    byId("proof-title").scrollIntoView();
+    return;
+  }
   let body;
   if (name === "accept" || name === "save-edit") {
     body = {digest: state.handoff.digest};
     if (name === "save-edit") body.draft = byId("draft-edit").value;
+  }
+  if (name === "reconcile-publication") {
+    body = {request_id: originalPublication(currentNote).request_id};
   }
 
   const focusedAction = document.activeElement?.dataset?.action === name;
@@ -319,9 +369,10 @@ async function action(name) {
   for (const control of controls) control.disabled = true;
   let message = "Updating the handoff…";
   if (name === "draft") message = "Generating the note from both source records…";
-  const runtimeAction = ["publish", "verify-draft", "verify-boundary"].includes(name);
+  const runtimeAction = ["publish", "verify-draft", "verify-boundary", "reconcile-publication"].includes(name);
   if (runtimeAction) {
-    message = "Waiting for AgntID and checking the tracker…";
+    message = name === "reconcile-publication" ? "Checking the original AgntID and tracker receipts…" :
+      "Waiting for AgntID and checking the tracker…";
     renderLiveTrace(true);
   }
   showNotice(message);
@@ -332,16 +383,20 @@ async function action(name) {
       "/api/handoffs/" + encodeURIComponent(state.handoff.id) + "/" + route;
     const previous = state.handoff;
     state = await read(path, post(body));
-    if (runtimeAction) traceRequest = state.decisions.at(-1)?.request_id;
+    if (runtimeAction) traceRequest = body?.request_id ?? state.decisions.at(-1)?.request_id;
     if (name === "new") traceRequest = undefined;
     editing = false;
     updateUrl();
     render();
     const reopened = name === "save-edit" && previous.accepted_by && !state.handoff.accepted_by;
-    const latest = runtimeAction ? state.decisions.at(-1) : null;
+    const latest = runtimeAction ? selectedReceipt() : null;
     const decision = latest ? (outcomes[latest.status] ?? outcomes.unverified)[0] : "";
+    const needsCheck = latest && ["pending", "unverified"].includes(latest.status);
+    const recovered = name === "reconcile-publication" && latest?.status === "written";
     showNotice(reopened ? "Approval cleared. Accept the new revision before publication." :
-      latest ? decision + " · " + (latest.note_id ?? "No note created") + ". Inspect the AgntID trace below." : "");
+      needsCheck ? "Publication status is still unverified. " + latest.detail :
+        recovered ? "Original publication verified · " + latest.note_id + ". No append was sent." :
+          latest ? decision + " · " + (latest.note_id ?? "No note created") + ". Inspect the AgntID trace below." : "");
     if (focusedAction) {
       const next = byId("review-actions").querySelector('button[data-action="' + name + '"]')
         ?? byId("review-actions").querySelector("button");
@@ -349,7 +404,16 @@ async function action(name) {
     }
     if (name === "new") window.scrollTo({top: 0});
   } catch (error) {
-    if (runtimeAction) renderLiveTrace();
+    if (runtimeAction) {
+      const current = await read("/api/handoff?id=" + encodeURIComponent(state.handoff.id)).catch(() => null);
+      if (current) {
+        state = current;
+        traceRequest = originalPublication(state.notes.at(-1))?.request_id;
+        render();
+      } else {
+        renderLiveTrace();
+      }
+    }
     showNotice(error.message, true);
   } finally {
     busy = false;
@@ -365,11 +429,7 @@ byId("review-actions").addEventListener("click", (event) => {
 byId("desk").addEventListener("click", (event) => {
   const selector = event.target.closest("button[data-trace]");
   if (!selector || busy) return;
-  traceRequest = selector.dataset.trace;
-  byId("desk").querySelectorAll("button[data-trace]").forEach((button) =>
-    button.setAttribute("aria-pressed", String(button.dataset.trace === traceRequest))
-  );
-  renderLiveTrace();
+  selectTrace(selector.dataset.trace);
 });
 byId("rehearse").addEventListener("click", () => action("new"));
 byId("refresh-delivery").addEventListener("click", async () => {

@@ -26,7 +26,7 @@ class AgentUnavailable(Exception):
     """The drafting or enforcement path could not complete."""
 
 
-async def runtime_receipt(task_id: str) -> dict | None:
+async def runtime_receipt(task_id: str, resource: str | None = None) -> dict | None:
     """Read only the fields needed to tie an AgntID execution to this task."""
     url = os.environ.get("AGNTID_AUDIT_URL", "http://127.0.0.1:8080/api/audit/events")
     limit = 100
@@ -37,7 +37,7 @@ async def runtime_receipt(task_id: str) -> dict | None:
                 response = await client.get(url, params={"limit": limit})
                 response.raise_for_status()
                 page = response.json()
-                receipt = match_runtime_event(page["events"], task_id)
+                receipt = match_runtime_event(page["events"], task_id, resource)
                 # This runtime serves buffered events oldest-first.
                 if page.get("total", limit) >= limit:
                     limit = min(5000, page["total"] + 100)
@@ -48,8 +48,8 @@ async def runtime_receipt(task_id: str) -> dict | None:
     return None
 
 
-def match_runtime_event(events: list[dict], task_id: str) -> dict | None:
-    resource = os.environ.get("AGNTID_RESOURCE", WORK_ORDER_RESOURCE)
+def match_runtime_event(events: list[dict], task_id: str, resource: str | None = None) -> dict | None:
+    resource = resource or os.environ.get("AGNTID_RESOURCE", WORK_ORDER_RESOURCE)
     for event in reversed(events):
         details = event.get("details") or {}
         decision = details.get("policy_decision") or {}
@@ -77,6 +77,65 @@ def match_runtime_event(events: list[dict], task_id: str) -> dict | None:
             "stages": [{"stage": row.get("stage"), "status": row.get("status")} for row in flow.get("stage_outcomes", ())],
         }
     return None
+
+
+def confirmed_allow(audit: dict | None) -> bool:
+    return bool(audit and audit.get("allowed") is True and audit.get("result") == "success"
+                and audit.get("terminal_stage") == "upstream" and audit.get("event_id"))
+
+
+def confirmed_deny(audit: dict | None) -> bool:
+    return bool(audit and audit.get("allowed") is False and audit.get("result") == "denied"
+                and audit.get("event_id"))
+
+
+def attach_receipt(evidence: dict, audit: dict | None) -> None:
+    evidence["runtime_audit"] = audit
+    if audit:
+        evidence["policy"] = audit.get("policy")
+
+
+def confirm_note(
+    evidence: dict, note: dict | None, reviewed_draft: str | None, *, confirmed_retry: bool = False,
+) -> bool:
+    if not confirmed_allow(evidence.get("runtime_audit")) or not note or note["note"] != reviewed_draft:
+        return False
+    original_write = note["request_id"] == evidence["request_id"]
+    if not original_write and not confirmed_retry:
+        return False
+    evidence["status"] = "written" if original_write else "already_written"
+    evidence["note_id"] = note["id"]
+    evidence["detail"] = "The tracker contains the exact reviewed note."
+    evidence["verified_at"] = store.now()
+    return True
+
+
+async def reconcile_publication(handoff_id: str, request_id: str) -> dict:
+    """Read the original runtime receipt and note without opening a task or obtaining a write grant."""
+    evidence, active = store.publication_attempt(handoff_id, request_id)
+    if active or evidence["status"] not in ("pending", "unverified"):
+        return evidence
+
+    audit = evidence.get("runtime_audit")
+    if not (confirmed_allow(audit) or confirmed_deny(audit)):
+        audit = await runtime_receipt(evidence["task_id"], evidence.get("resource"))
+    attach_receipt(evidence, audit)
+    note = store.get_reviewed_note(handoff_id, evidence["work_order_id"], evidence["revision"])
+    original_note = note if note and note["request_id"] == request_id else None
+    reviewed = store.get_state(handoff_id)["handoff"]
+    same_revision = reviewed["version"] == evidence["revision"] and bool(reviewed["accepted_by"])
+    if confirm_note(evidence, original_note, reviewed["draft"] if same_revision else None):
+        evidence["after"] = evidence["before"] + 1
+    elif confirmed_deny(audit) and not original_note:
+        evidence["status"] = "runtime_rejected"
+        evidence["detail"] = "The original AgntID task was denied before this request saved a note."
+        evidence["after"] = evidence["before"]
+    else:
+        evidence["status"] = "unverified"
+        evidence["detail"] = ("The original note is saved. The publication evidence could not be matched."
+                              if original_note else "No matching pair of runtime and tracker receipts is available yet.")
+    evidence["reconciled_at"] = store.now()
+    return store.finish_publication(handoff_id, evidence)
 
 
 async def prepare(handoff_id: str) -> None:
@@ -128,6 +187,45 @@ async def prepare(handoff_id: str) -> None:
         raise AgentUnavailable("The model returned an invalid source-linked draft. Try drafting again.") from exc
 
 
+async def call_work_order(
+    handoff_id: str, handoff: dict, evidence: dict, subject: str | None, runtime_actor: str,
+) -> bool:
+    task_id = evidence["task_id"]
+    try:
+        runtime_url = os.environ.get("AGNTID_MCP_URL", "http://127.0.0.1:8082/mcp")
+        token = file_setting("AGNTID_ACCESS_TOKEN_FILE") if subject else os.environ.get("AGNTID_ACCESS_TOKEN") or None
+        async with agntid.AgntidMCPClient(runtime_url, access_token=token) as client:
+            async with agntid.task_context(client, task_id):
+                opened, _ = await agntid.send_task_open_checked(client, task_id, AGENT_NAME, runtime_actor, evidence["task"])
+                if not opened:
+                    raise AgentUnavailable("AgntID did not accept the task context.")
+                wrapped = agntid.wrap_client(client, task_id)
+                result = await wrapped.call_tool_async(
+                    evidence["tool"],
+                    {
+                        "work_order_id": evidence["work_order_id"],
+                        "handoff_id": handoff_id,
+                        "review_digest": handoff["digest"],
+                        "request_id": evidence["request_id"],
+                    },
+                )
+                if isinstance(result, DenialResult):
+                    denial = agntid.get_last_denial() or {}
+                    evidence["status"] = "runtime_rejected"
+                    evidence["detail"] = result.message
+                    evidence["policy"] = denial.get("policy_name") or None
+                elif isinstance(result, dict) and result.get("status") == "application_rejected":
+                    evidence["status"] = "application_rejected"
+                    evidence["detail"] = result["reason"]
+                else:
+                    return True
+    except AgentUnavailable as exc:
+        evidence["detail"] = str(exc)
+    except Exception:
+        evidence["detail"] = "The AgntID request did not complete. Check runtime availability and action setup."
+    return False
+
+
 async def run_work_order(
     handoff_id: str, mode: WorkOrderMode, *, subject: str | None = None, runtime_actor: str = SUPERVISOR_ID,
     remote_order_id: int | None = None,
@@ -153,10 +251,9 @@ async def run_work_order(
             f"Publish the accepted, source-linked maintenance follow-up for handoff {handoff_id} "
             f"to work order {target} on behalf of the incoming supervisor."
         )
-    if mode == "publish":
-        store.authorize_publication(handoff_id, handoff["version"], handoff["digest"], request_id, subject)
     task_id = agntid.create_task(AGENT_NAME, runtime_actor, task)
     action = os.environ.get("AGNTID_ACTION", "maintenance_workorders_append_followup")
+    resource = os.environ.get("AGNTID_RESOURCE", WORK_ORDER_RESOURCE)
     before = store.count_notes(handoff_id, work_order_id)
     evidence = {
         "mode": mode,
@@ -166,73 +263,41 @@ async def run_work_order(
         "task_id": task_id,
         "task": task,
         "tool": action,
+        "resource": resource,
         "work_order_id": work_order_id,
         "before": before,
         "status": "unverified",
         "note_id": None,
     }
-    completed = False
-
+    if mode == "publish":
+        attempt = {
+            **evidence, "status": "pending", "after": None,
+            "detail": "The original publication is waiting for AgntID and the tracker.",
+        }
+        store.authorize_publication(handoff_id, handoff["version"], handoff["digest"], request_id, subject, attempt=attempt)
     try:
-        runtime_url = os.environ.get("AGNTID_MCP_URL", "http://127.0.0.1:8082/mcp")
-        token = file_setting("AGNTID_ACCESS_TOKEN_FILE") if subject else os.environ.get("AGNTID_ACCESS_TOKEN") or None
-        async with agntid.AgntidMCPClient(runtime_url, access_token=token) as client:
-            async with agntid.task_context(client, task_id):
-                opened, _ = await agntid.send_task_open_checked(client, task_id, AGENT_NAME, runtime_actor, task)
-                if not opened:
-                    raise AgentUnavailable("AgntID did not accept the task context.")
-                wrapped = agntid.wrap_client(client, task_id)
-                result = await wrapped.call_tool_async(
-                    action,
-                    {
-                        "work_order_id": work_order_id,
-                        "handoff_id": handoff_id,
-                        "review_digest": handoff["digest"],
-                        "request_id": request_id,
-                    },
-                )
-                if isinstance(result, DenialResult):
-                    denial = agntid.get_last_denial() or {}
-                    evidence["status"] = "runtime_rejected"
-                    evidence["detail"] = result.message
-                    evidence["policy"] = denial.get("policy_name") or None
-                elif isinstance(result, dict) and result.get("status") == "application_rejected":
-                    evidence["status"] = "application_rejected"
-                    evidence["detail"] = result["reason"]
-                else:
-                    completed = True
-    except AgentUnavailable as exc:
-        evidence["detail"] = str(exc)
-    except Exception:
-        evidence["detail"] = "The AgntID request did not complete. Check runtime availability and action setup."
+        completed = await call_work_order(handoff_id, handoff, evidence, subject, runtime_actor)
+        audit = await runtime_receipt(task_id, resource)
+        attach_receipt(evidence, audit)
+        if evidence["status"] == "runtime_rejected" and not confirmed_deny(audit):
+            evidence["status"] = "unverified"
+            evidence["detail"] = "The runtime rejected the request without a matching denial audit."
+        if mode == "publish" and evidence["status"] == "unverified":
+            note = store.get_reviewed_note(handoff_id, work_order_id, handoff["version"])
+            if not confirm_note(evidence, note, handoff["draft"], confirmed_retry=completed) and completed:
+                evidence["detail"] = "A successful runtime audit and the exact saved note could not both be verified."
+        elif completed:
+            if confirmed_allow(audit):
+                evidence["status"] = "application_rejected"
+                evidence["detail"] = "AgntID allowed the check. The application withheld publication authority."
+            else:
+                evidence["detail"] = "A successful runtime audit and the exact saved note could not both be verified."
+        evidence["after"] = store.count_notes(handoff_id, work_order_id)
+        evidence["duration_ms"] = round((monotonic() - started) * 1000)
+        if mode == "publish":
+            return store.finish_publication(handoff_id, evidence, remote_order_id)
+        store.save_decision(handoff_id, request_id, evidence, remote_order_id)
+        return evidence
     finally:
         if mode == "publish":
             store.close_publication(request_id)
-
-    audit = await runtime_receipt(task_id)
-    evidence["runtime_audit"] = audit
-    if audit:
-        evidence["policy"] = audit["policy"]
-    if evidence["status"] == "runtime_rejected" and not (
-        audit and audit["allowed"] is False and audit["result"] == "denied"
-    ):
-        evidence["status"] = "unverified"
-        evidence["detail"] = "The runtime rejected the request without a matching denial audit."
-    if completed:
-        note = store.get_reviewed_note(handoff_id, work_order_id, handoff["version"])
-        runtime_allowed = audit and (
-            audit["allowed"] is True and audit["result"] == "success" and audit["terminal_stage"] == "upstream"
-        )
-        if mode == "publish" and runtime_allowed and note and note["note"] == handoff["draft"]:
-            evidence["status"] = "written" if note["request_id"] == request_id else "already_written"
-            evidence["note_id"] = note["id"]
-            evidence["detail"] = "The tracker contains the exact reviewed note."
-        elif mode != "publish" and runtime_allowed:
-            evidence["status"] = "application_rejected"
-            evidence["detail"] = "AgntID allowed the check. The application withheld publication authority."
-        else:
-            evidence["detail"] = "A successful runtime audit and the exact saved note could not both be verified."
-    evidence["after"] = store.count_notes(handoff_id, work_order_id)
-    evidence["duration_ms"] = round((monotonic() - started) * 1000)
-    store.save_decision(handoff_id, request_id, evidence, remote_order_id)
-    return evidence

@@ -100,6 +100,7 @@ def case_state(request: Request, handoff_id: str) -> dict:
             "draft": member.supervisor and subject in assignment,
             "review": member.supervisor and subject == assignment[1],
             "checks": False,
+            "external_delivery": state["work_order_id"] in request.app.state.maintainx_map,
         }
     return state
 
@@ -254,6 +255,15 @@ async def publish(request: Request):
     return JSONResponse(case_state(request, handoff_id))
 
 
+async def reconcile_publication(request: Request):
+    handoff_id = request.path_params["handoff_id"]
+    require_access(request, handoff_id, "review")
+    body = await payload(request)
+    request_id = text_field(body, "request_id", "Publication request ID", 64)
+    await agent.reconcile_publication(handoff_id, request_id)
+    return JSONResponse(case_state(request, handoff_id))
+
+
 async def verification(request: Request):
     if request.app.state.site:
         raise HTTPException(404)
@@ -343,6 +353,7 @@ def create_app(site: worksite.Site | None, oauth_client=None) -> Starlette:
             Route("/api/handoffs/{handoff_id}/accept", accept, methods=["POST"]),
             Route("/api/handoffs/{handoff_id}/edit", edit, methods=["POST"]),
             Route("/api/handoffs/{handoff_id}/publish", publish, methods=["POST"]),
+            Route("/api/handoffs/{handoff_id}/reconcile-publication", reconcile_publication, methods=["POST"]),
             Route("/api/handoffs/{handoff_id}/verify-boundary", verification, methods=["POST"]),
             Route("/api/handoffs/{handoff_id}/verify-draft", verification, methods=["POST"]),
             Route("/api/handoffs/{handoff_id}/evidence", evidence),

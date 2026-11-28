@@ -19,6 +19,8 @@ The prepare-only task and approved publish used the same tool, destination, hand
 
 The application blocked publication before approval, cleared approval when the accepted draft changed, and refused the stale digest. Revision 2 required fresh acceptance. The film shows the same run and the saved note. The live desk can compare the reviewed drafts and inspect each decision's trace.
 
+If the publication response is incomplete, **Check original receipt** reads the first request's AgntID audit and tracker record. It confirms the publication only when the original allow and the exact saved note match. The check opens no new AgntID task and sends no append.
+
 ## Product workflow
 
 1. A model prepares a short draft from the shift log and open work order. The desk requires both source IDs and links them to the original records. The demo ran Gemma 4 E4B in LM Studio.
@@ -45,7 +47,7 @@ Requirements are Docker Compose, a connected customer-hosted AgntID runtime, an 
 5. Review the `append_followup` classification. This implementation creates one synthetic record with **Write** and **State persistence** effects. Approve it for the sandbox. Set an exact, priority-100 constraint for `work_order_id = WO-1042` and ensure contextual task intent is active.
 6. Verify the effective rule. Our runtime looked up `agntid.tools.demo.append_followup` for this action, so we used the same exact constraint under that package. See [the scoped rule](policy/work_order_scope.rego). Use the generated rule if your runtime resolves the canonical package.
 
-Generate and accept the draft. Edit the accepted note to see approval clear, then accept the new revision. Run **Test prepare-only task**, **Test other work order**, and **Publish to WO-1042**. **Verify saved note** exercises idempotency. Expand an individual receipt or export the run as JSON.
+Generate and accept the draft. Edit the accepted note to see approval clear, then accept the new revision. Run **Test prepare-only task**, **Test other work order**, and **Publish to WO-1042**. **Repeat publish** exercises idempotency in the sandbox. Open the verified receipt or export the run as JSON.
 
 ```bash
 python3 -m pip install -r requirements.txt
