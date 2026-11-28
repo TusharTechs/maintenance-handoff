@@ -4,7 +4,7 @@
 
 In a multi-shift packaging plant, an open maintenance issue often starts in a shift log and lives in a separate work-order queue. Maintenance Handoff reads both records, uses a language model to draft a follow-up with citations, and lets the incoming supervisor review and accept that exact revision. The agent can then append the accepted note to the work order through AgntID.
 
-[Demo video and reviewer assets](https://github.com/TusharTechs/maintenance-handoff/releases/tag/v0.1.0) · [Observed runtime receipts](evidence/verified-run.json)
+[Demo video and reviewer assets](https://github.com/TusharTechs/maintenance-handoff/releases/tag/v0.1.0) · [Recorded rehearsal receipts](evidence/recorded-run.json) · [Automated verification receipts](evidence/verified-run.json)
 
 ## What the demo proves
 
@@ -16,7 +16,7 @@ The same `maintenance_workorders.append_followup` action runs from the same acce
 | `WO-1042`, the reviewed order | **Allow** through policy and upstream execution, `audit-bed71e784dc1` | 0 → 1, `NOTE-43E72D81` contains the exact accepted text |
 | Repeat `WO-1042` | **Allow** | 1 → 1, with `NOTE-43E72D81` returned by the tracker |
 
-The run also checks that publication before acceptance and approval of a stale digest both return HTTP 409. Those are application controls. AgntID’s audit event identifies where its runtime allowed or denied the tool call.
+The automated run also checks that publication before acceptance and approval of a stale digest both return HTTP 409. Those are application controls. AgntID’s audit event identifies where its runtime allowed or denied the tool call. The video shows a separate live rehearsal with its own event and note IDs.
 
 ## How it works
 

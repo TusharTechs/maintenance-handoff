@@ -164,9 +164,17 @@ async def publish(handoff_id: str, work_order_id: str) -> dict:
     evidence["runtime_audit"] = audit
     if audit:
         evidence["policy"] = audit["policy"]
+    if evidence["status"] == "runtime_rejected" and not (
+        audit and audit["allowed"] is False and audit["result"] == "denied"
+    ):
+        evidence["status"] = "unverified"
+        evidence["detail"] = "The runtime rejected the request without a matching denial audit."
     if completed:
         note = store.get_reviewed_note(handoff_id, work_order_id, handoff["version"])
-        if audit and audit["allowed"] is True and audit["result"] == "success" and note and note["note"] == handoff["draft"]:
+        runtime_allowed = audit and (
+            audit["allowed"] is True and audit["result"] == "success" and audit["terminal_stage"] == "upstream"
+        )
+        if runtime_allowed and note and note["note"] == handoff["draft"]:
             evidence["status"] = "written" if note["request_id"] == request_id else "already_written"
             evidence["note_id"] = note["id"]
             evidence["detail"] = "The tracker contains the exact reviewed note."
