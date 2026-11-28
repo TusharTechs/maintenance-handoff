@@ -1,0 +1,177 @@
+"""Draft with an LLM, then carry the approved action through AgntID."""
+
+from __future__ import annotations
+
+import json
+import os
+from uuid import uuid4
+
+import agntid
+import httpx
+from agntid.display import DenialResult
+
+import store
+
+AGENT_NAME = "maintenance-handoff"
+SUPERVISOR_ID = "incoming-supervisor-demo"
+WORK_ORDER_RESOURCE = "maintenance_workorders.append_followup"
+
+
+class AgentUnavailable(Exception):
+    """The drafting or enforcement path could not complete."""
+
+
+async def runtime_receipt(task_id: str) -> dict | None:
+    """Read only the fields needed to tie an AgntID execution to this task."""
+    url = os.environ.get("AGNTID_AUDIT_URL", "http://127.0.0.1:8080/api/audit/events")
+    try:
+        async with httpx.AsyncClient(timeout=3) as client:
+            response = await client.get(url, params={"limit": 80})
+        response.raise_for_status()
+        events = response.json()["events"]
+    except (httpx.HTTPError, KeyError, TypeError, ValueError):
+        return None
+
+    for event in reversed(events):
+        details = event.get("details") or {}
+        decision = details.get("policy_decision") or {}
+        flow = details.get("execution_flow") or {}
+        if (
+            event.get("event_type") != "tool.execution"
+            or event.get("resource") != WORK_ORDER_RESOURCE
+            or details.get("task_id") != task_id
+            or not flow.get("terminal_stage")
+        ):
+            continue
+        return {
+            "event_id": event.get("id"),
+            "timestamp": event.get("timestamp"),
+            "action": event.get("resource"),
+            "result": event.get("result"),
+            "correlation_id": details.get("correlation_id"),
+            "allowed": decision.get("allowed"),
+            "policy": decision.get("policy_name"),
+            "intent": (decision.get("intent_validation") or {}).get("verdict"),
+            "terminal_stage": flow.get("terminal_stage"),
+        }
+    return None
+
+
+async def prepare(handoff_id: str) -> None:
+    state = store.get_state(handoff_id)
+    handoff = state["handoff"]
+    if handoff["accepted_by"]:
+        raise store.Conflict("This review has already been accepted. Start a new rehearsal to make another draft.")
+
+    model_name = os.environ.get("MODEL_NAME", "maintenance-handoff")
+    endpoint = os.environ.get("MODEL_BASE_URL", "http://localhost:1234/v1")
+    api_key = os.environ.get("MODEL_API_KEY")
+    headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+    body = {
+        "model": model_name,
+        "temperature": 0.2,
+        "max_tokens": 1300,
+        "messages": [
+            {
+                "role": "system",
+                "content": (
+                    "Write an administrative shift handoff for an incoming maintenance supervisor. "
+                    "Use only the supplied factual records. State the observed issue and that the existing "
+                    "work order needs follow-up. Keep both timestamps if provided. Include source IDs in "
+                    "square brackets after each factual sentence. Write two or three short sentences. "
+                    "Never recommend equipment control, a repair, a safety procedure, or a change of priority. "
+                    "Output only the note text."
+                ),
+            },
+            {"role": "user", "content": json.dumps(state["sources"])},
+        ],
+    }
+    try:
+        async with httpx.AsyncClient(timeout=75) as client:
+            response = await client.post(f"{endpoint.rstrip('/')}/chat/completions", json=body, headers=headers)
+        response.raise_for_status()
+        message = response.json()["choices"][0]["message"]
+        draft = " ".join((message["content"] or "").split())
+    except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as exc:
+        raise AgentUnavailable("The model could not return a draft. Check the configured model service.") from exc
+
+    source_ids = [source["id"] for source in state["sources"]]
+    if not draft or len(draft) > 750 or any(f"[{source_id}]" not in draft for source_id in source_ids):
+        raise AgentUnavailable("The model returned a draft without both source references. Try drafting again.")
+    store.save_draft(handoff_id, handoff["version"], draft, model_name)
+
+
+async def publish(handoff_id: str, work_order_id: str) -> dict:
+    state = store.get_state(handoff_id)
+    handoff = state["handoff"]
+    if handoff["accepted_by"] != store.INCOMING:
+        raise store.Conflict("The incoming supervisor must accept the reviewed handoff before publishing.")
+
+    request_id = f"REQ-{uuid4().hex[:12].upper()}"
+    task = (
+        f"Publish the accepted, source-linked maintenance follow-up for handoff {handoff_id} "
+        f"to work order {store.WORK_ORDER} on behalf of the incoming supervisor."
+    )
+    task_id = agntid.create_task(AGENT_NAME, SUPERVISOR_ID, task)
+    action = os.environ.get("AGNTID_ACTION", "maintenance_workorders_append_followup")
+    before = store.count_notes(handoff_id, work_order_id)
+    evidence = {
+        "request_id": request_id,
+        "task_id": task_id,
+        "task": task,
+        "tool": action,
+        "work_order_id": work_order_id,
+        "before": before,
+        "status": "unverified",
+        "note_id": None,
+    }
+    completed = False
+
+    try:
+        runtime_url = os.environ.get("AGNTID_MCP_URL", "http://127.0.0.1:8082/mcp")
+        token = os.environ.get("AGNTID_ACCESS_TOKEN") or None
+        async with agntid.AgntidMCPClient(runtime_url, access_token=token) as client:
+            async with agntid.task_context(client, task_id):
+                opened, _ = await agntid.send_task_open_checked(client, task_id, AGENT_NAME, SUPERVISOR_ID, task)
+                if not opened:
+                    raise AgentUnavailable("AgntID did not accept the task context.")
+                wrapped = agntid.wrap_client(client, task_id)
+                result = await wrapped.call_tool_async(
+                    action,
+                    {
+                        "work_order_id": work_order_id,
+                        "handoff_id": handoff_id,
+                        "review_digest": handoff["digest"],
+                        "request_id": request_id,
+                    },
+                )
+                if isinstance(result, DenialResult):
+                    denial = agntid.get_last_denial() or {}
+                    evidence["status"] = "runtime_rejected"
+                    evidence["detail"] = result.message
+                    evidence["policy"] = denial.get("policy_name") or None
+                elif isinstance(result, dict) and result.get("status") == "application_rejected":
+                    evidence["status"] = "application_rejected"
+                    evidence["detail"] = result["reason"]
+                else:
+                    completed = True
+    except AgentUnavailable as exc:
+        evidence["detail"] = str(exc)
+    except Exception:
+        evidence["detail"] = "The AgntID request did not complete. Check runtime availability and action setup."
+
+    audit = await runtime_receipt(task_id)
+    evidence["runtime_audit"] = audit
+    if audit:
+        evidence["policy"] = audit["policy"]
+    if completed:
+        note = store.get_reviewed_note(handoff_id, work_order_id, handoff["version"])
+        if audit and audit["allowed"] is True and audit["result"] == "success" and note and note["note"] == handoff["draft"]:
+            evidence["status"] = "written" if note["request_id"] == request_id else "already_written"
+            evidence["note_id"] = note["id"]
+            evidence["detail"] = "The tracker contains the exact reviewed note."
+        else:
+            evidence["detail"] = "A successful runtime audit and the exact saved note could not both be verified."
+    evidence["after"] = store.count_notes(handoff_id, work_order_id)
+    store.save_decision(handoff_id, request_id, evidence)
+    return evidence

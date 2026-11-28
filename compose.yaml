@@ -1,0 +1,36 @@
+services:
+  workorders:
+    build: .
+    image: maintenance-handoff:local
+    command: [python, tools_server.py]
+    environment:
+      HANDOFF_DB: /data/handoff.sqlite3
+    volumes:
+      - handoff-data:/data
+    networks:
+      agntid:
+        aliases: [maintenance-workorders]
+  desk:
+    image: maintenance-handoff:local
+    command: [uvicorn, server:app, --host, 0.0.0.0, --port, "8090"]
+    depends_on: [workorders]
+    environment:
+      HANDOFF_DB: /data/handoff.sqlite3
+      AGNTID_MCP_URL: ${AGNTID_MCP_URL:-http://achr-runtime:8000/mcp}
+      AGNTID_AUDIT_URL: ${AGNTID_AUDIT_URL:-http://achr-runtime:8080/api/audit/events}
+      AGNTID_ACTION: ${AGNTID_ACTION:-maintenance_workorders_append_followup}
+      AGNTID_ACCESS_TOKEN: ${AGNTID_ACCESS_TOKEN:-}
+      MODEL_BASE_URL: ${MODEL_BASE_URL:-http://host.lima.internal:1234/v1}
+      MODEL_NAME: ${MODEL_NAME:-maintenance-handoff}
+      MODEL_API_KEY: ${MODEL_API_KEY:-}
+    ports:
+      - "127.0.0.1:8090:8090"
+    volumes:
+      - handoff-data:/data
+    networks: [agntid]
+volumes:
+  handoff-data:
+networks:
+  agntid:
+    external: true
+    name: ${AGNTID_NETWORK:-agntid-hackathon_default}

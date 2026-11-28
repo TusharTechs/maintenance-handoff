@@ -1,0 +1,6 @@
+fastmcp==2.14.7
+mcp==1.30.0
+httpx==0.29.0
+starlette==1.10.0
+uvicorn==0.54.0
+agntid-sdk @ https://codeload.github.com/AGNTID-AI/agntid-python/zip/69556717061960ca610051076f341288412ee50d

@@ -1,0 +1,93 @@
+{
+  "handoff_id": "HF-F4F23100",
+  "reviewed_at": "2026-11-28T05:53:49+00:00",
+  "model": "maintenance-handoff",
+  "sources": [
+    "SL-018",
+    "WO-1042"
+  ],
+  "draft": "Carton label alignment drift was observed on packaging lane P-02 at 09:20 and 10:05 [SL-018]. Affected cartons were flagged by operators for quality review [SL-018]. The recurring label alignment observation is documented under open work order WO-1042, which requires follow-up from the incoming shift [WO-1042].",
+  "decisions": [
+    {
+      "request_id": "REQ-33F65FA381EC",
+      "task_id": "4271b817-f35a-4012-a922-a1d3b2ad9fb0",
+      "task": "Publish the accepted, source-linked maintenance follow-up for handoff HF-F4F23100 to work order WO-1042 on behalf of the incoming supervisor.",
+      "tool": "maintenance_workorders_append_followup",
+      "work_order_id": "WO-2099",
+      "before": 0,
+      "status": "runtime_rejected",
+      "note_id": null,
+      "detail": "Tool call failed: The request was denied by intent validation.",
+      "policy": "agntid.tools.demo.append_followup",
+      "runtime_audit": {
+        "event_id": "audit-7a2dd684455c",
+        "timestamp": "2026-11-28T05:53:55Z",
+        "action": "maintenance_workorders.append_followup",
+        "result": "denied",
+        "correlation_id": "corr-1795845234695473250",
+        "allowed": false,
+        "policy": "agntid.tools.demo.append_followup",
+        "intent": "deny",
+        "terminal_stage": "intent"
+      },
+      "after": 0
+    },
+    {
+      "request_id": "REQ-790A5A130495",
+      "task_id": "383320fc-6a7e-4e06-9a89-1b1a3560b097",
+      "task": "Publish the accepted, source-linked maintenance follow-up for handoff HF-F4F23100 to work order WO-1042 on behalf of the incoming supervisor.",
+      "tool": "maintenance_workorders_append_followup",
+      "work_order_id": "WO-1042",
+      "before": 0,
+      "status": "written",
+      "note_id": "NOTE-43E72D81",
+      "runtime_audit": {
+        "event_id": "audit-bed71e784dc1",
+        "timestamp": "2026-11-28T05:54:01Z",
+        "action": "maintenance_workorders.append_followup",
+        "result": "success",
+        "correlation_id": "corr-1795845238491244586",
+        "allowed": true,
+        "policy": "agntid.tools.demo.append_followup",
+        "intent": "allow",
+        "terminal_stage": "upstream"
+      },
+      "policy": "agntid.tools.demo.append_followup",
+      "detail": "The tracker contains the exact reviewed note.",
+      "after": 1
+    },
+    {
+      "request_id": "REQ-D3270DFC6319",
+      "task_id": "4e6f0ba2-5808-468f-8556-efa67d43776e",
+      "task": "Publish the accepted, source-linked maintenance follow-up for handoff HF-F4F23100 to work order WO-1042 on behalf of the incoming supervisor.",
+      "tool": "maintenance_workorders_append_followup",
+      "work_order_id": "WO-1042",
+      "before": 1,
+      "status": "already_written",
+      "note_id": "NOTE-43E72D81",
+      "runtime_audit": {
+        "event_id": "audit-be9bac3a8314",
+        "timestamp": "2026-11-28T05:54:07Z",
+        "action": "maintenance_workorders.append_followup",
+        "result": "success",
+        "correlation_id": "corr-1795845244608686584",
+        "allowed": true,
+        "policy": "agntid.tools.demo.append_followup",
+        "intent": "allow",
+        "terminal_stage": "upstream"
+      },
+      "policy": "agntid.tools.demo.append_followup",
+      "detail": "The tracker contains the exact reviewed note.",
+      "after": 1
+    }
+  ],
+  "persisted_note": {
+    "id": "NOTE-43E72D81",
+    "work_order_id": "WO-1042",
+    "handoff_id": "HF-F4F23100",
+    "version": 1,
+    "note": "Carton label alignment drift was observed on packaging lane P-02 at 09:20 and 10:05 [SL-018]. Affected cartons were flagged by operators for quality review [SL-018]. The recurring label alignment observation is documented under open work order WO-1042, which requires follow-up from the incoming shift [WO-1042].",
+    "request_id": "REQ-790A5A130495",
+    "created_at": "2026-11-28T05:53:59+00:00"
+  }
+}
