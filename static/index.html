@@ -13,16 +13,42 @@
     <div class="container masthead-inner">
       <a href="/" class="brand"><span class="mark" aria-hidden="true">⇄</span><span>Maintenance <b>Handoff</b></span></a>
       <div class="masthead-actions">
-        <span class="environment"><i></i> Sandbox</span>
+        <span class="environment"><i></i><span id="environment-label">Sandbox</span></span>
         <button class="quiet" id="rehearse">New handoff</button>
+        <button class="quiet" id="signout" hidden>Sign out</button>
       </div>
     </div>
   </header>
+  <main class="container worksite" id="worksite-view" hidden>
+    <section class="hero">
+      <div><span class="eyebrow" id="worksite-name">Worksite</span><h1>Handoff queue</h1><p id="worksite-viewer"></p></div>
+      <button class="quiet" type="button" id="create-case" hidden>Assign a handoff</button>
+    </section>
+    <div class="notice" id="queue-notice" role="status" hidden></div>
+    <section class="panel worksite-panel" id="intake" hidden>
+      <div class="section-head"><div><h2>Assign a handoff</h2><p>Choose an approved work order and the two supervisors.</p></div></div>
+      <form id="case-form" class="case-form">
+        <label>Handoff title<input name="title" maxlength="120" required></label>
+        <label>Area or line<input name="area" maxlength="80" required></label>
+        <label>Approved work order<select name="work_order_id" required></select></label>
+        <label>Shift log reference<input name="shift_ref" maxlength="48" required></label>
+        <label>Outgoing supervisor<select name="outgoing_subject" required></select></label>
+        <label>Incoming supervisor<select name="incoming_subject" required></select></label>
+        <label>Shift note<textarea name="shift_text" maxlength="4000" required></textarea></label>
+        <label>Work-order context<textarea name="work_order_text" maxlength="4000" required></textarea></label>
+        <div class="actions"><button type="submit" class="primary">Create handoff</button><button id="cancel-intake" class="secondary" type="button">Cancel</button></div>
+      </form>
+    </section>
+    <section class="panel worksite-panel">
+      <div class="section-head"><div><h2>Recent handoffs</h2></div><a class="quiet" id="export-metrics" href="/api/worksite/metrics" hidden>Export pilot metrics</a></div>
+      <div id="worksite-cases"></div>
+    </section>
+  </main>
   <main class="container" id="desk">
-    <nav class="route" aria-label="Desk navigation"><b>Packaging operations</b><span aria-hidden="true">/</span> Shift desk <a href="#proof-title">Runtime evidence ↓</a></nav>
+    <nav class="route" aria-label="Desk navigation"><a href="/" id="queue-link" hidden>Handoff queue</a><b id="desk-label">Packaging operations</b><span aria-hidden="true">/</span> Shift desk <a href="#proof-title">Runtime evidence ↓</a></nav>
     <section class="hero" aria-labelledby="case-title">
       <div>
-        <div class="eyebrow"><span>LINE 02</span><span class="divider"></span><span id="case-id">OPEN WORK ORDER</span></div>
+        <div class="eyebrow"><span id="case-area">LINE 02</span><span class="divider"></span><span id="case-id">OPEN WORK ORDER</span></div>
         <h1 id="case-title">Carton label alignment</h1>
         <p>Carry an unresolved maintenance issue into the next shift with a reviewed, source-linked work-order note.</p>
       </div>
@@ -52,7 +78,7 @@
     <section class="panel proof" aria-labelledby="proof-title">
       <div class="section-head">
         <div><h2 id="proof-title">Runtime evidence</h2><p>AgntID decisions matched to independently read tracker records</p></div>
-        <div class="section-actions"><span class="count" id="note-count">0 saved notes</span><a class="quiet" id="export" hidden>Export audit JSON</a></div>
+        <div class="section-actions"><span class="count" id="note-count">0 saved notes</span><button class="quiet" id="refresh-delivery" hidden>Refresh delivery</button><a class="quiet" id="export" hidden>Export audit JSON</a></div>
       </div>
       <div class="case-grid" id="cases"></div>
       <div id="evidence"></div>
@@ -62,6 +88,6 @@
       <div id="history"></div>
     </section>
   </main>
-  <footer class="container footer"><span>Maintenance Handoff</span><span>Synthetic data · AgntID Agent Security Challenge</span></footer>
+  <footer class="container footer"><span>Maintenance Handoff</span><span id="footer-context">Synthetic data · AgntID Agent Security Challenge</span></footer>
 </body>
 </html>

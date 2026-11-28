@@ -1,0 +1,41 @@
+# Optional overlay for compose.pilot.yaml. Deploy only after verifying internal order mapping.
+services:
+  desk:
+    environment:
+      MAINTAINX_ORDER_MAP_FILE: /run/secrets/maintainx_order_map
+    secrets: [maintainx_order_map]
+  delivery:
+    image: maintenance-handoff:pilot
+    pull_policy: never
+    command: [python, maintainx.py, worker]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: ["/tmp:size=32m,mode=1777"]
+    depends_on:
+      desk:
+        condition: service_healthy
+    environment:
+      HANDOFF_PROFILE: pilot
+      HANDOFF_DB: /data/pilot.sqlite3
+      HOME: /tmp
+      MAINTAINX_ORGANIZATION_ID: ${MAINTAINX_ORGANIZATION_ID:?set your approved MaintainX organization ID}
+      MAINTAINX_AUTHOR_ID: ${MAINTAINX_AUTHOR_ID:?set the dedicated integration user ID}
+      MAINTAINX_API_KEY_FILE: /run/secrets/maintainx_api_key
+    secrets: [maintainx_api_key]
+    volumes:
+      - pilot-data:/data
+    networks: [cmms-delivery]
+    healthcheck:
+      test: [CMD, python, maintainx.py, health]
+      interval: 10s
+      timeout: 3s
+      retries: 4
+networks:
+  cmms-delivery: {}
+secrets:
+  maintainx_order_map:
+    file: ${MAINTAINX_ORDER_MAP_PATH:?set the internal-only work-order map file}
+  maintainx_api_key:
+    file: ${MAINTAINX_API_KEY_PATH:?set the path to the dedicated key}

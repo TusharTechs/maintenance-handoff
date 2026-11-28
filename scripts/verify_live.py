@@ -11,7 +11,7 @@ def call(url, method="GET", body=None, expected_status=200):
     headers = {"Content-Type": "application/json"} if body is not None else {}
     data = json.dumps(body).encode() if body is not None else None
     try:
-        response = urlopen(Request(url, data=data, headers=headers, method=method), timeout=100)
+        response = urlopen(Request(url, data=data, headers=headers, method=method), timeout=125)
     except HTTPError as exc:
         if exc.code != expected_status:
             raise RuntimeError(f"{method} {url}: {exc.code} {exc.read().decode()}") from exc

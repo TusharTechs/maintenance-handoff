@@ -1,0 +1,82 @@
+name: maintenance-handoff-pilot
+x-hardening: &hardening
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs: ["/tmp:size=32m,mode=1777"]
+services:
+  workorders:
+    <<: *hardening
+    build: .
+    image: maintenance-handoff:pilot
+    command: [python, tools_server.py]
+    environment:
+      HANDOFF_PROFILE: pilot
+      HANDOFF_DB: /data/pilot.sqlite3
+      HOME: /tmp
+    volumes:
+      - pilot-data:/data
+    healthcheck:
+      test: [CMD, python, -c, "import socket; socket.create_connection(('127.0.0.1', 8091), 2).close()"]
+      interval: 15s
+      timeout: 3s
+      retries: 4
+    networks:
+      agntid:
+        aliases: [maintenance-pilot-workorders]
+  desk:
+    <<: *hardening
+    image: maintenance-handoff:pilot
+    pull_policy: never
+    command: [uvicorn, server:app, --host, 0.0.0.0, --port, "8090", --no-access-log, --no-proxy-headers]
+    depends_on:
+      workorders:
+        condition: service_healthy
+    environment:
+      HANDOFF_PROFILE: pilot
+      HANDOFF_DB: /data/pilot.sqlite3
+      HOME: /tmp
+      PUBLIC_ORIGIN: ${PILOT_PUBLIC_ORIGIN:?set the HTTPS pilot origin}
+      OIDC_ISSUER: ${PILOT_OIDC_ISSUER:?set the OIDC issuer}
+      OIDC_CLIENT_ID: ${PILOT_OIDC_CLIENT_ID:?set the OIDC client ID}
+      OIDC_CLIENT_SECRET_FILE: /run/secrets/oidc_client_secret
+      SESSION_KEY_FILE: /run/secrets/session_key
+      WORKSITE_CONFIG_FILE: /run/secrets/worksite_config
+      AGNTID_ACCESS_TOKEN_FILE: /run/runtime-token/access-token
+      AGNTID_MCP_URL: ${PILOT_AGNTID_MCP_URL:?set the private AgntID MCP URL}
+      AGNTID_AUDIT_URL: ${PILOT_AGNTID_AUDIT_URL:?set the private AgntID audit URL}
+      AGNTID_ACTION: ${PILOT_AGNTID_ACTION:-maintenance_pilot_workorders_append_followup}
+      AGNTID_RESOURCE: ${PILOT_AGNTID_RESOURCE:-maintenance_pilot_workorders.append_followup}
+      MODEL_BASE_URL: ${PILOT_MODEL_BASE_URL:?set an approved model API}
+      MODEL_NAME: ${PILOT_MODEL_NAME:?set the approved model name}
+    ports:
+      - "127.0.0.1:${PILOT_PORT:-8095}:8090"
+    volumes:
+      - pilot-data:/data
+      - type: bind
+        source: ${PILOT_TOKEN_DIR:?set the workload token directory}
+        target: /run/runtime-token
+        read_only: true
+        bind:
+          create_host_path: false
+    secrets: [oidc_client_secret, session_key, worksite_config]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/healthz', timeout=2).close()"]
+      interval: 15s
+      timeout: 3s
+      retries: 4
+    networks: [agntid]
+secrets:
+  oidc_client_secret:
+    file: ${PILOT_OIDC_SECRET_PATH:?set a path to the OIDC client secret}
+  session_key:
+    file: ${PILOT_SESSION_KEY_PATH:?set a path to the session signing key}
+  worksite_config:
+    file: ${PILOT_WORKSITE_CONFIG_PATH:?set a path to the worksite JSON}
+volumes:
+  pilot-data:
+networks:
+  agntid:
+    external: true
+    name: ${PILOT_AGNTID_NETWORK:?set the dedicated pilot runtime network}

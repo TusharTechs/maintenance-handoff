@@ -48,8 +48,17 @@ Requirements are Docker Compose, a connected customer-hosted AgntID runtime, an 
 Generate and accept the draft. Edit the accepted note to see approval clear, then accept the new revision. Run **Test prepare-only task**, **Test other work order**, and **Publish to WO-1042**. **Verify saved note** exercises idempotency. Expand an individual receipt or export the run as JSON.
 
 ```bash
+python3 -m pip install -r requirements.txt
 python3 -m unittest discover -s tests -v
 python3 scripts/verify_live.py --output evidence/local-run.json
 ```
 
-The public recorded verification reads the captured audit bundle. The live operator desk, model, and upstream tracker run separately on the customer's machine. This sandbox uses fictional operator identities and records. A field pilot would connect authenticated supervisors and a real work-order provider. Measure active preparation time, time to acknowledged follow-up, source completeness, and duplicate writes against the plant's current workflow.
+The public recorded verification reads the captured audit bundle. The live operator desk, model, and upstream tracker run separately on the customer's machine. This sandbox uses fictional operator identities and records.
+
+
+## Authenticated worksite pilot
+
+The pilot adds verified sign-in, planner intake, a private queue for the two assigned supervisors, and approval tied to the receiving supervisor and the exact revision. It runs separately from the contest rehearsal. The optional MaintainX worker delivers approved notes to mapped internal work orders and holds ambiguous sends for reconciliation.
+
+- [Pilot deployment, credential setup, and recovery](deploy/PILOT.md)
+- [First customer and pilot success measures](deploy/PILOT-BRIEF.md)

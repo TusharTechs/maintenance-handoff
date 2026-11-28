@@ -1,0 +1,9 @@
+{
+  "name": "Packaging pilot",
+  "work_orders": ["WO-2401"],
+  "members": {
+    "oidc-subject-for-planner": {"name": "Site planner", "roles": ["planner"]},
+    "oidc-subject-for-outgoing": {"name": "Outgoing supervisor", "roles": ["supervisor"]},
+    "oidc-subject-for-incoming": {"name": "Incoming supervisor", "roles": ["supervisor"]}
+  }
+}

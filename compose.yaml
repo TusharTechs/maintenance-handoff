@@ -4,6 +4,7 @@ services:
     image: maintenance-handoff:local
     command: [python, tools_server.py]
     environment:
+      HANDOFF_PROFILE: demo
       HANDOFF_DB: /data/handoff.sqlite3
     volumes:
       - handoff-data:/data
@@ -15,6 +16,7 @@ services:
     command: [uvicorn, server:app, --host, 0.0.0.0, --port, "8090"]
     depends_on: [workorders]
     environment:
+      HANDOFF_PROFILE: demo
       HANDOFF_DB: /data/handoff.sqlite3
       AGNTID_MCP_URL: ${AGNTID_MCP_URL:-http://achr-runtime:8000/mcp}
       AGNTID_AUDIT_URL: ${AGNTID_AUDIT_URL:-http://achr-runtime:8080/api/audit/events}
