@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#133629">
+  <title>Maintenance Handoff · Recorded verification</title>
+  <link rel="stylesheet" href="review.css">
+  <script src="review.js" defer></script>
+</head>
+<body>
+  <header class="top"><div class="wrap top-inner">
+    <a class="brand" href="./"><span aria-hidden="true">⇄</span> Maintenance Handoff</a>
+    <nav aria-label="Project links">
+      <a href="https://github.com/TusharTechs/maintenance-handoff">Source</a>
+      <a class="button" href="https://github.com/TusharTechs/maintenance-handoff/releases/download/v0.2.0/maintenance-handoff-demo-v2.mp4">Watch demo</a>
+    </nav>
+  </div></header>
+  <main class="wrap">
+    <section class="hero" aria-labelledby="title">
+      <span class="badge">Recorded verification</span>
+      <h1 id="title">One approved work-order note</h1>
+      <p>An incoming supervisor reviews a maintenance handoff. AgntID verifies the task and destination before the agent can append the reviewed text.</p>
+      <p class="run" id="run">Loading the captured live run…</p>
+    </section>
+    <section aria-labelledby="checks-title" class="checks">
+      <div class="head"><div><h2 id="checks-title">Inspect the four checks</h2><p>These are captured results from the connected runtime and the sandbox tracker.</p></div><a class="button secondary" href="evidence.json" download>Download audit JSON</a></div>
+      <div id="cases" class="cases" aria-label="Recorded checks"></div>
+      <article id="case-detail" class="panel detail" aria-live="polite"></article>
+    </section>
+    <div class="foundations">
+      <section class="panel" aria-labelledby="review-title"><h2 id="review-title">Approval history</h2><p>Editing the accepted text clears approval and requires the incoming supervisor to accept the new revision.</p><ol id="history"></ol></section>
+      <section class="panel" aria-labelledby="tracker-title"><h2 id="tracker-title">Persisted tracker record</h2><p id="note-id" class="run"></p><blockquote id="note"></blockquote><p id="sources"></p></section>
+    </div>
+  </main>
+  <footer class="wrap">AgntID Agent Security Challenge · Category 01 · Fictional packaging-line records</footer>
+</body>
+</html>

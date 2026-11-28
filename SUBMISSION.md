@@ -8,14 +8,15 @@ Maintenance Handoff — One Reviewed Work-Order Write at Shift Change
 
 Category 01 · Best Real-World Agent Security Use Case
 
-Maintenance Handoff helps an incoming shift supervisor take over an unresolved maintenance issue without assembling the follow-up from scratch. A model reads a shift log and an existing work order, drafts a note citing both, and shows the exact revision for human acceptance. The accepted note is published through AgntID to the existing work order.
+Maintenance Handoff helps an incoming maintenance supervisor take over an unresolved issue without reassembling the follow-up from a shift log and a separate work-order queue. The agent drafts from both source records, the incoming supervisor approves the exact revision, and publication goes through AgntID. Any edit clears approval and the new revision requires a fresh acceptance.
 
-We verified the same append action from the same accepted handoff and publication task. AgntID denied WO-2099 at contextual intent validation and the tracker stayed at zero notes. AgntID allowed WO-1042 through policy and upstream execution, and the tracker persisted exactly one copy of the reviewed note. A retry returned the same note ID. The application separately rejected publication before acceptance and a stale review digest.
+We verified the same AgntID action on the same work order and reviewed revision. When the task was prepare-only, AgntID issued a final intent deny even though the target's recorded policy flag was positive, and the tracker stayed at zero notes. The approved publish reached the upstream tool and persisted exactly one note. An unrelated target was also denied. Retrying publication returned the same note ID. The application separately rejected publication with a stale review.
 
-The project includes a runnable local desk, an isolated MCP tracker, the exact-target policy, a live verification script, and timestamped AgntID audit receipts joined to the stored note. The prototype uses fictional packaging records and simulated supervisor identities with a functioning persistent tracker.
+The working sandbox includes source-linked AI drafting, versioned approvals, an isolated MCP tracker, exportable auditing, a recorded verification page, and a reproducible live test. Replay the captured runtime and tracker evidence at https://tushartechs.github.io/maintenance-handoff/.
 
 ## Reviewer links
 
 - [GitHub project](https://github.com/TusharTechs/maintenance-handoff)
-- [Demo video](https://github.com/TusharTechs/maintenance-handoff/releases/download/v0.1.0/maintenance-handoff-demo.mp4)
+- [Recorded verification](https://tushartechs.github.io/maintenance-handoff/)
+- [Demo video](https://github.com/TusharTechs/maintenance-handoff/releases/download/v0.2.0/maintenance-handoff-demo-v2.mp4)
 - [Official submission form](https://docs.google.com/forms/d/e/1FAIpQLScKFrIeHf56iyybDLAzGpvITOEdV0piJar22AAPlxUlrf0PDg/viewform)

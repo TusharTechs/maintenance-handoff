@@ -14,21 +14,25 @@
       <a href="/" class="brand"><span class="mark" aria-hidden="true">⇄</span><span>Maintenance <b>Handoff</b></span></a>
       <div class="masthead-actions">
         <span class="environment"><i></i> Sandbox</span>
-        <button class="quiet" id="rehearse">New rehearsal</button>
+        <button class="quiet" id="rehearse">New handoff</button>
       </div>
     </div>
   </header>
   <main class="container" id="desk">
-    <p class="route"><b>Packaging operations</b><span aria-hidden="true">/</span> Shift desk</p>
+    <nav class="route" aria-label="Desk navigation"><b>Packaging operations</b><span aria-hidden="true">/</span> Shift desk <a href="#proof-title">Runtime evidence ↓</a></nav>
     <section class="hero" aria-labelledby="case-title">
       <div>
         <div class="eyebrow"><span>LINE 02</span><span class="divider"></span><span id="case-id">OPEN WORK ORDER</span></div>
         <h1 id="case-title">Carton label alignment</h1>
         <p>Carry an unresolved maintenance issue into the next shift with a reviewed, source-linked work-order note.</p>
       </div>
-      <div class="transfer" id="transfer" aria-label="Shift owners"></div>
+      <div class="hero-side">
+        <div class="transfer" id="transfer" aria-label="Shift owners"></div>
+        <ol class="steps" id="workflow-steps" aria-label="Handoff progress"></ol>
+      </div>
     </section>
-    <div class="workspace">
+    <div class="notice" id="notice" role="status" aria-live="polite" hidden></div>
+    <section class="workspace" aria-label="Handoff review">
       <section class="panel sources" aria-labelledby="sources-title">
         <div class="section-head">
           <div><h2 id="sources-title">Source records</h2><p>Reference material for the follow-up</p></div>
@@ -44,14 +48,18 @@
         <div id="draft-card" class="draft-card"></div>
         <div class="actions" id="review-actions"></div>
       </section>
-    </div>
-    <div class="notice" id="notice" role="status" aria-live="polite" hidden></div>
+    </section>
     <section class="panel proof" aria-labelledby="proof-title">
       <div class="section-head">
-        <div><h2 id="proof-title">Work-order evidence</h2><p>AgntID runtime results and persisted tracker state for this handoff</p></div>
-        <span class="count" id="note-count">0 saved notes</span>
+        <div><h2 id="proof-title">Runtime evidence</h2><p>AgntID decisions matched to independently read tracker records</p></div>
+        <div class="section-actions"><span class="count" id="note-count">0 saved notes</span><a class="quiet" id="export" hidden>Export audit JSON</a></div>
       </div>
+      <div class="case-grid" id="cases"></div>
       <div id="evidence"></div>
+    </section>
+    <section class="panel timeline" aria-labelledby="timeline-title">
+      <div class="section-head"><div><h2 id="timeline-title">Review history</h2><p>Revisions and their supervisor approvals</p></div></div>
+      <div id="history"></div>
     </section>
   </main>
   <footer class="container footer"><span>Maintenance Handoff</span><span>Synthetic data · AgntID Agent Security Challenge</span></footer>

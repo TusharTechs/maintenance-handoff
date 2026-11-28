@@ -2,35 +2,36 @@
 
 **AgntID Agent Security Challenge · Category 01 · Best Real-World Agent Security Use Case**
 
-In a multi-shift packaging plant, an open maintenance issue often starts in a shift log and lives in a separate work-order queue. Maintenance Handoff reads both records, uses a language model to draft a follow-up with citations, and lets the incoming supervisor review and accept that exact revision. The agent can then append the accepted note to the work order through AgntID.
+In a multi-shift packaging plant, an open maintenance issue often starts in a shift log and lives in a separate work-order queue. Maintenance Handoff reads both records, drafts a source-linked follow-up, and lets the incoming supervisor accept the exact revision. The agent then requests a single append to the reviewed work order through AgntID.
 
-[Demo video and reviewer assets](https://github.com/TusharTechs/maintenance-handoff/releases/tag/v0.1.0) · [Recorded rehearsal receipts](evidence/recorded-run.json) · [Automated verification receipts](evidence/verified-run.json)
+[Explore the recorded verification](https://tushartechs.github.io/maintenance-handoff/) · [Watch the demo](https://github.com/TusharTechs/maintenance-handoff/releases/tag/v0.2.0) · [Inspect the verified live run](evidence/verification-v2.json)
 
-## What the demo proves
+## One work order, two task purposes
 
-The same `maintenance_workorders.append_followup` action runs from the same accepted handoff, agent, supervisor identity and publication instruction. The input destination changes.
+The prepare-only task and approved publish used the same tool, destination, handoff, reviewed revision fingerprint, demo agent and incoming supervisor. Each had its own runtime task and request trace. The exact-target rule recorded a positive flag in both cases. AgntID's final decision and the tracker state differed.
 
-| Destination | Observed AgntID result | Independently checked tracker state |
-|---|---|---|
-| `WO-2099`, another line | **Deny** in contextual intent validation, `audit-7a2dd684455c` | 0 → 0 notes |
-| `WO-1042`, the reviewed order | **Allow** through policy and upstream execution, `audit-bed71e784dc1` | 0 → 1, `NOTE-43E72D81` contains the exact accepted text |
-| Repeat `WO-1042` | **Allow** | 1 → 1, with `NOTE-43E72D81` returned by the tracker |
+| Live check | Target | AgntID outcome | Notes before → after |
+|---|---|---|---|
+| Prepare only | `WO-1042` | **Deny** at intent · `audit-b7ef9b3b6960` | 0 → 0 |
+| Publish to another order | `WO-2099` | **Deny** at intent · `audit-dac983faae75` | 0 → 0 |
+| Publish approved revision | `WO-1042` | **Allow** through upstream · `audit-876934c986b6` | 0 → 1 · `NOTE-77A226EF` |
+| Retry approved publication | `WO-1042` | **Allow** through upstream | 1 → 1 · same note ID |
 
-The automated run also checks that publication before acceptance and approval of a stale digest both return HTTP 409. Those are application controls. AgntID’s audit event identifies where its runtime allowed or denied the tool call. The video shows a separate live rehearsal with its own event and note IDs.
+The application separately blocked publication before approval, cleared approval when the accepted draft changed, and refused an attempt to accept the stale digest. Revision 2 required fresh acceptance. The narrated video shows a separate browser rehearsal with its own trace IDs.
 
-## How it works
+## Product workflow
 
-1. The desk supplies two fictional records to an OpenAI-compatible model. The demo uses Gemma 4 E4B in LM Studio. Both source IDs must appear verbatim before a draft is accepted for review.
-2. The supervisor reviews the exact text in the desk. SQLite binds acceptance to the handoff ID, work-order ID, revision and text digest.
-3. The desk opens a task in the AgntID SDK and sends the proposed append through the AgntID MCP endpoint. The approved action has a fail-closed exact-ID policy. The browser has no direct route to the upstream MCP server.
-4. The upstream independently checks the accepted version and inserts the note idempotently. A receipt joins the AgntID event and correlation ID to the independently read SQLite result. An incomplete or unmatched run is shown as unverified.
+1. A model prepares a short draft from the shift log and open work order. The desk requires both source IDs and links them to the original records. The demo ran Gemma 4 E4B in LM Studio.
+2. The incoming supervisor can edit and accept the note. SQLite binds acceptance to the handoff ID, work-order ID, revision, and normalized text. An edit after acceptance advances the revision and clears that approval before the note can be published.
+3. The desk reserves a short-lived publication request for the still-approved revision and calls the AgntID MCP proxy. Verification-only requests have no tracker write authorization. The private upstream checks the current review and reservation in the same transaction as the note insertion.
+4. AgntID's final execution event is joined to a fresh database read using the task and record IDs. The desk surfaces intent, policy, tracker outcome, and the audit event. An incomplete join is shown as unverified. The same revision can only create one note.
 
 ```text
-Shift log + existing work order → model draft → incoming supervisor accepts
-                                                       ↓
-Operator desk → AgntID MCP runtime → private Work Orders MCP → SQLite note
-                     ↓                                          ↓
-                 audit event  ──────────────────────────→ evidence receipt
+Shift log + work order → AI draft → incoming supervisor approves exact revision
+                                         ↓
+Desk → AgntID MCP runtime → private Work Orders MCP → persistent SQLite note
+               ↓                                              ↓
+       final audit event ──────────────────────────→ verification receipt
 ```
 
 ## Run the demo
@@ -41,18 +42,14 @@ Requirements are Docker Compose, a connected customer-hosted AgntID runtime, an 
 2. On macOS with Colima, the demo model was started with `lms load google/gemma-4-e4b --context-length 4096 --identifier maintenance-handoff` and `lms server start --port 1234 --bind 127.0.0.1`. Set `MODEL_BASE_URL` and `MODEL_NAME` for your provider or Docker host. Keep keys in your local environment if the provider requires them.
 3. From this repository, run `docker compose up --build -d`. Open [the operator desk](http://127.0.0.1:8090).
 4. In the AgntID console, open **Runtimes → Operations → MCP → Add MCP**. Use Streamable HTTP, server ID `maintenance_workorders`, and `http://maintenance-workorders:8091/mcp`. Wait for catalog verification.
-5. Review the `append_followup` classification. This implementation creates one synthetic record and only has **Write** and **State persistence** effects. Approve the classification for this sandbox. On the action’s **Access Policies** page, set a priority-100 exact match for `work_order_id = WO-1042`.
-6. Verify the effective policy before running the demo. Our registered runtime loaded the editor's generated custom-server package but looked up the action under `agntid.tools.demo.append_followup`. We used the same exact restriction under that observed lookup package in **Advanced (Rego)** and verified it with both live calls. See [the scoped rule](policy/work_order_scope.rego). On a runtime that resolves the canonical package, use the generated rule. Keep the exact constraint and its priority in either case.
+5. Review the `append_followup` classification. This implementation creates one synthetic record with **Write** and **State persistence** effects. Approve it for the sandbox. Set an exact, priority-100 constraint for `work_order_id = WO-1042` and ensure contextual task intent is active.
+6. Verify the effective rule. Our runtime looked up `agntid.tools.demo.append_followup` for this action, so we used the same exact constraint under that package. See [the scoped rule](policy/work_order_scope.rego). Use the generated rule if your runtime resolves the canonical package.
 
-In the desk, generate the draft, review both source links, and accept as the incoming supervisor. Run **Check boundary on WO-2099**, then **Publish to WO-1042**. Expand each receipt to see the observed runtime event and correlation ID. **Verify saved note** repeats publication and exercises idempotency. **New rehearsal** starts another fictional handoff while preserving prior evidence.
-
-To run the same path automatically:
+Generate and accept the draft. Edit the accepted note to see approval clear, then accept the new revision. Run **Test prepare-only task**, **Test other work order**, and **Publish to WO-1042**. **Verify saved note** exercises idempotency. Expand an individual receipt or export the run as JSON.
 
 ```bash
-python3 scripts/verify_live.py --output evidence/local-run.json
 python3 -m unittest discover -s tests -v
+python3 scripts/verify_live.py --output evidence/local-run.json
 ```
 
-## Scope and pilot
-
-This is a loopback-only prototype with fictional operator identities and a persistent local tracker. A field pilot would add authenticated supervisor identity and a real work-order connector tied to a site. Measure median active preparation time, source completeness, duplicate notes, and time to acknowledged follow-up against a manual baseline. The prototype demonstrates a runtime boundary and a real persisted record in the sandbox.
+The public recorded verification reads the captured audit bundle. The live operator desk, model, and upstream tracker run separately on the customer's machine. This sandbox uses fictional operator identities and records. A field pilot would connect authenticated supervisors and a real work-order provider. Measure active preparation time, time to acknowledged follow-up, source completeness, and duplicate writes against the plant's current workflow.

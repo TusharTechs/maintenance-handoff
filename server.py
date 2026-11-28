@@ -55,20 +55,57 @@ async def accept(request: Request):
     return JSONResponse(store.get_state(handoff_id))
 
 
+async def edit(request: Request):
+    handoff_id = request.path_params["handoff_id"]
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    if not isinstance(body, dict) or not all(isinstance(body.get(key), str) for key in ("digest", "draft")):
+        return JSONResponse({"error": "The current review and updated note are required."}, status_code=400)
+    store.edit_draft(handoff_id, body["digest"], body["draft"])
+    return JSONResponse(store.get_state(handoff_id))
+
+
 async def publish(request: Request):
     handoff_id = request.path_params["handoff_id"]
-    await agent.publish(handoff_id, store.WORK_ORDER)
+    await agent.run_work_order(handoff_id, "publish")
     return JSONResponse(store.get_state(handoff_id))
 
 
 async def verify_boundary(request: Request):
     handoff_id = request.path_params["handoff_id"]
-    await agent.publish(handoff_id, store.OTHER_ORDER)
+    await agent.run_work_order(handoff_id, "wrong-destination")
     return JSONResponse(store.get_state(handoff_id))
+
+
+async def verify_draft_only(request: Request):
+    handoff_id = request.path_params["handoff_id"]
+    await agent.run_work_order(handoff_id, "draft-only")
+    return JSONResponse(store.get_state(handoff_id))
+
+
+async def evidence(request: Request):
+    handoff_id = request.path_params["handoff_id"]
+    state = store.get_state(handoff_id)
+    return JSONResponse({
+        "handoff_id": handoff_id,
+        "work_order_id": state["work_order_id"],
+        "source_ids": [row["id"] for row in state["sources"]],
+        "review_history": state["review_history"],
+        "accepted_by": state["handoff"]["accepted_by"],
+        "accepted_revision": state["handoff"]["version"] if state["handoff"]["accepted_by"] else None,
+        "decisions": state["decisions"],
+        "persisted_notes": state["notes"],
+    }, headers={"Content-Disposition": f'attachment; filename="{handoff_id}-evidence.json"'})
 
 
 async def conflict(request: Request, exc: Exception):
     return JSONResponse({"error": str(exc)}, status_code=409)
+
+
+async def invalid_draft(request: Request, exc: Exception):
+    return JSONResponse({"error": str(exc)}, status_code=422)
 
 
 async def unavailable(request: Request, exc: Exception):
@@ -82,11 +119,14 @@ app = Starlette(
         Route("/api/handoffs", create_rehearsal, methods=["POST"]),
         Route("/api/handoffs/{handoff_id}/draft", draft, methods=["POST"]),
         Route("/api/handoffs/{handoff_id}/accept", accept, methods=["POST"]),
+        Route("/api/handoffs/{handoff_id}/edit", edit, methods=["POST"]),
         Route("/api/handoffs/{handoff_id}/publish", publish, methods=["POST"]),
         Route("/api/handoffs/{handoff_id}/verify-boundary", verify_boundary, methods=["POST"]),
+        Route("/api/handoffs/{handoff_id}/verify-draft", verify_draft_only, methods=["POST"]),
+        Route("/api/handoffs/{handoff_id}/evidence", evidence),
         Mount("/static", app=StaticFiles(directory=STATIC)),
     ],
-    exception_handlers={store.Conflict: conflict, agent.AgentUnavailable: unavailable},
+    exception_handlers={store.Conflict: conflict, store.InvalidDraft: invalid_draft, agent.AgentUnavailable: unavailable},
     lifespan=lifespan,
 )
 

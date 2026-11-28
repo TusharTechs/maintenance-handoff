@@ -5,9 +5,10 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import sqlite3
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Iterator
 from uuid import uuid4
 
@@ -36,6 +37,10 @@ ORDERS = {
 
 class Conflict(Exception):
     """The handoff is missing a current, reviewed authorization."""
+
+
+class InvalidDraft(Exception):
+    """The reviewed text is missing a required source or exceeds the note size."""
 
 
 def now() -> str:
@@ -75,6 +80,17 @@ def initialize() -> None:
                 handoff_id TEXT NOT NULL REFERENCES handoffs(id),
                 created_at TEXT NOT NULL, evidence TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS review_history (
+                id INTEGER PRIMARY KEY,
+                handoff_id TEXT NOT NULL REFERENCES handoffs(id),
+                version INTEGER NOT NULL, action TEXT NOT NULL, actor TEXT NOT NULL,
+                created_at TEXT NOT NULL, detail TEXT, duration_ms INTEGER
+            );
+            CREATE TABLE IF NOT EXISTS publication_requests (
+                request_id TEXT PRIMARY KEY,
+                handoff_id TEXT NOT NULL REFERENCES handoffs(id),
+                version INTEGER NOT NULL, expires_at TEXT NOT NULL
+            );
             """
         )
 
@@ -104,7 +120,28 @@ def _review_digest(handoff_id: str, version: int, draft: str) -> str:
     return hashlib.sha256(approved.encode()).hexdigest()
 
 
-def save_draft(handoff_id: str, expected_version: int, draft: str, model: str) -> None:
+def validate_draft(draft: str) -> str:
+    note = " ".join(draft.split())
+    if not note or len(note) > 750:
+        raise InvalidDraft("Enter a note of 1–750 characters.")
+    allowed_citations = {source["id"] for source in SOURCES}
+    citations = set(re.findall(r"\[([^\[\]]+)\]", note))
+    if citations != allowed_citations:
+        raise InvalidDraft("Cite both source records using [SL-018] and [WO-1042].")
+    return note
+
+
+def record_review(conn, handoff_id, version, action, actor, detail=None, duration_ms=None):
+    conn.execute(
+        """INSERT INTO review_history
+           (handoff_id, version, action, actor, created_at, detail, duration_ms)
+           VALUES (?, ?, ?, ?, ?, ?, ?)""",
+        (handoff_id, version, action, actor, now(), detail, duration_ms),
+    )
+
+
+def save_draft(handoff_id: str, expected_version: int, draft: str, model: str, duration_ms: int | None = None) -> None:
+    draft = validate_draft(draft)
     with database() as conn:
         conn.execute("BEGIN IMMEDIATE")
         current = get_handoff(conn, handoff_id)
@@ -115,6 +152,29 @@ def save_draft(handoff_id: str, expected_version: int, draft: str, model: str) -
             "UPDATE handoffs SET version = ?, draft = ?, digest = ?, model = ? WHERE id = ?",
             (version, draft, _review_digest(handoff_id, version, draft), model, handoff_id),
         )
+        record_review(conn, handoff_id, version, "drafted", "Maintenance agent", draft, duration_ms)
+
+
+def edit_draft(handoff_id: str, expected_digest: str, draft: str) -> None:
+    draft = validate_draft(draft)
+    with database() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        current = get_handoff(conn, handoff_id)
+        if current["draft"] is None or current["digest"] != expected_digest:
+            raise Conflict("The review changed. Reopen the current draft before editing.")
+        if current["draft"] == draft:
+            return
+        published = conn.execute("SELECT 1 FROM work_order_notes WHERE handoff_id = ?", (handoff_id,)).fetchone()
+        if published:
+            raise Conflict("This handoff has been published. Start a new handoff for a correction.")
+        version = current["version"] + 1
+        conn.execute(
+            """UPDATE handoffs SET version = ?, draft = ?, digest = ?, accepted_by = NULL, accepted_at = NULL
+               WHERE id = ?""",
+            (version, draft, _review_digest(handoff_id, version, draft), handoff_id),
+        )
+        action = "reopened" if current["accepted_at"] else "edited"
+        record_review(conn, handoff_id, version, action, INCOMING, draft)
 
 
 def accept(handoff_id: str, digest: str) -> None:
@@ -128,6 +188,26 @@ def accept(handoff_id: str, digest: str) -> None:
                 "UPDATE handoffs SET accepted_by = ?, accepted_at = ? WHERE id = ?",
                 (INCOMING, now(), handoff_id),
             )
+            record_review(conn, handoff_id, current["version"], "accepted", INCOMING)
+
+
+def authorize_publication(handoff_id: str, version: int, review_digest: str, request_id: str) -> None:
+    """Reserve a short-lived write for a specific, still accepted revision."""
+    expires = (datetime.now(timezone.utc) + timedelta(minutes=3)).isoformat(timespec="seconds")
+    with database() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        current = get_handoff(conn, handoff_id)
+        if current["accepted_by"] != INCOMING or current["version"] != version or current["digest"] != review_digest:
+            raise Conflict("The handoff changed. Accept the current revision before publishing.")
+        conn.execute(
+            "INSERT INTO publication_requests (request_id, handoff_id, version, expires_at) VALUES (?, ?, ?, ?)",
+            (request_id, handoff_id, version, expires),
+        )
+
+
+def close_publication(request_id: str) -> None:
+    with database() as conn:
+        conn.execute("DELETE FROM publication_requests WHERE request_id = ?", (request_id,))
 
 
 def append_note(work_order_id: str, handoff_id: str, review_digest: str, request_id: str) -> dict:
@@ -139,6 +219,13 @@ def append_note(work_order_id: str, handoff_id: str, review_digest: str, request
             raise Conflict("The accepted handoff does not authorize this work order.")
         if not review_digest or current["digest"] != review_digest:
             raise Conflict("The reviewed draft version is no longer current.")
+        permit = conn.execute(
+            """SELECT 1 FROM publication_requests
+               WHERE request_id = ? AND handoff_id = ? AND version = ? AND expires_at >= ?""",
+            (request_id, handoff_id, current["version"], now()),
+        ).fetchone()
+        if not permit:
+            raise Conflict("This request has no active publication authorization.")
         prior = conn.execute(
             "SELECT id, work_order_id FROM work_order_notes WHERE handoff_id = ? AND version = ?",
             (handoff_id, current["version"]),
@@ -191,6 +278,11 @@ def get_state(handoff_id: str) -> dict:
             "SELECT * FROM work_order_notes WHERE handoff_id = ? ORDER BY rowid",
             (handoff_id,),
         ).fetchall()
+        history = conn.execute(
+            """SELECT version, action, actor, created_at, detail, duration_ms FROM review_history
+               WHERE handoff_id = ? ORDER BY id""",
+            (handoff_id,),
+        ).fetchall()
     return {
         "handoff": handoff,
         "sources": SOURCES,
@@ -201,4 +293,5 @@ def get_state(handoff_id: str) -> dict:
         "outgoing": OUTGOING,
         "decisions": [json.loads(row["evidence"]) for row in decisions],
         "notes": [dict(row) for row in notes],
+        "review_history": [dict(row) for row in history],
     }

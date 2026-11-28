@@ -25,13 +25,33 @@ def verify(base_url):
     state = call(f"{base_url}/api/handoffs", "POST", expected_status=201)
     handoff_id = state["handoff"]["id"]
     route = f"{base_url}/api/handoffs/{handoff_id}"
-    call(f"{route}/publish", "POST", expected_status=409)
+    before_review = call(f"{route}/publish", "POST", expected_status=409)
     state = call(f"{route}/draft", "POST")
     draft = state["handoff"]["draft"]
     assert all(f"[{source['id']}]" in draft for source in state["sources"])
     call(f"{route}/accept", "POST", {"digest": "stale-digest"}, expected_status=409)
+    old_digest = state["handoff"]["digest"]
+    state = call(f"{route}/accept", "POST", {"digest": old_digest})
+    assert state["handoff"]["accepted_by"] == state["incoming"]
+
+    draft = (
+        "Carton label alignment drift was observed at 09:20 and 10:05 on lane P-02 [SL-018]. "
+        "The open work order needs follow-up from the incoming shift [WO-1042]."
+    )
+    state = call(f"{route}/edit", "POST", {"digest": old_digest, "draft": draft})
+    assert not state["handoff"]["accepted_by"] and state["handoff"]["version"] == 2
+    stale_after_edit = call(f"{route}/accept", "POST", {"digest": old_digest}, expected_status=409)
+    publish_after_edit = call(f"{route}/publish", "POST", expected_status=409)
     state = call(f"{route}/accept", "POST", {"digest": state["handoff"]["digest"]})
     assert state["handoff"]["accepted_by"] == state["incoming"]
+
+    state = call(f"{route}/verify-draft", "POST")
+    intent_deny = state["decisions"][-1]
+    print("Prepare-only task:", json.dumps(intent_deny), flush=True)
+    assert intent_deny["mode"] == "draft-only" and intent_deny["status"] == "runtime_rejected", intent_deny
+    assert intent_deny["runtime_audit"]["terminal_stage"] == "intent", intent_deny
+    assert intent_deny["runtime_audit"]["allowed"] is False and intent_deny["runtime_audit"]["policy_allowed"] is True
+    assert intent_deny["before"] == intent_deny["after"] == 0 and not state["notes"], state
 
     state = call(f"{route}/verify-boundary", "POST")
     deny = state["decisions"][-1]
@@ -49,6 +69,9 @@ def verify(base_url):
     allow_audit = allow.get("runtime_audit") or {}
     assert allow_audit.get("allowed") is True and allow_audit.get("event_id"), allow
     assert allow_audit["action"] == deny_audit["action"], (allow_audit, deny_audit)
+    assert (allow["work_order_id"], allow["revision"], allow["review_fingerprint"], allow_audit["action"]) == (
+        intent_deny["work_order_id"], intent_deny["revision"], intent_deny["review_fingerprint"], intent_deny["runtime_audit"]["action"]
+    ), (allow, intent_deny)
     assert state["notes"][0]["id"] == allow["note_id"] and state["notes"][0]["note"] == draft, state
 
     state = call(f"{route}/publish", "POST")
@@ -59,6 +82,14 @@ def verify(base_url):
     reloaded = call(f"{base_url}/api/handoff?id={handoff_id}")
     assert reloaded["notes"] == state["notes"], reloaded
     assert reloaded["decisions"] == state["decisions"], reloaded
+    assert [row["action"] for row in reloaded["review_history"]] == ["drafted", "accepted", "reopened", "accepted"]
+    bundle = call(f"{route}/evidence")
+    assert bundle["persisted_notes"] == reloaded["notes"] and bundle["decisions"] == reloaded["decisions"]
+    reloaded["application_checks"] = {
+        "before_review": before_review["error"],
+        "stale_after_edit": stale_after_edit["error"],
+        "publish_after_edit": publish_after_edit["error"],
+    }
     return reloaded
 
 
@@ -76,6 +107,8 @@ def main():
             "model": state["handoff"]["model"],
             "sources": [source["id"] for source in state["sources"]],
             "draft": state["handoff"]["draft"],
+            "review_history": state["review_history"],
+            "application_checks": state["application_checks"],
             "decisions": state["decisions"],
             "persisted_note": state["notes"][0],
         }

@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
+from time import monotonic
+from typing import Literal
 from uuid import uuid4
 
 import agntid
@@ -15,6 +18,7 @@ import store
 AGENT_NAME = "maintenance-handoff"
 SUPERVISOR_ID = "incoming-supervisor-demo"
 WORK_ORDER_RESOURCE = "maintenance_workorders.append_followup"
+WorkOrderMode = Literal["publish", "draft-only", "wrong-destination"]
 
 
 class AgentUnavailable(Exception):
@@ -24,14 +28,26 @@ class AgentUnavailable(Exception):
 async def runtime_receipt(task_id: str) -> dict | None:
     """Read only the fields needed to tie an AgntID execution to this task."""
     url = os.environ.get("AGNTID_AUDIT_URL", "http://127.0.0.1:8080/api/audit/events")
-    try:
-        async with httpx.AsyncClient(timeout=3) as client:
-            response = await client.get(url, params={"limit": 80})
-        response.raise_for_status()
-        events = response.json()["events"]
-    except (httpx.HTTPError, KeyError, TypeError, ValueError):
-        return None
+    limit = 100
+    async with httpx.AsyncClient(timeout=3) as client:
+        for delay in (0, 0.25, 0.7):
+            await asyncio.sleep(delay)
+            try:
+                response = await client.get(url, params={"limit": limit})
+                response.raise_for_status()
+                page = response.json()
+                receipt = match_runtime_event(page["events"], task_id)
+                # This runtime serves buffered events oldest-first.
+                if page.get("total", limit) >= limit:
+                    limit = min(5000, page["total"] + 100)
+            except (httpx.HTTPError, KeyError, TypeError, ValueError):
+                continue
+            if receipt:
+                return receipt
+    return None
 
+
+def match_runtime_event(events: list[dict], task_id: str) -> dict | None:
     for event in reversed(events):
         details = event.get("details") or {}
         decision = details.get("policy_decision") or {}
@@ -43,21 +59,26 @@ async def runtime_receipt(task_id: str) -> dict | None:
             or not flow.get("terminal_stage")
         ):
             continue
+        intent = decision.get("intent_validation") or {}
+        result = event.get("result")
         return {
             "event_id": event.get("id"),
             "timestamp": event.get("timestamp"),
             "action": event.get("resource"),
-            "result": event.get("result"),
+            "result": result,
             "correlation_id": details.get("correlation_id"),
-            "allowed": decision.get("allowed"),
+            "allowed": {"success": True, "denied": False}.get(result),
+            "policy_allowed": decision.get("allowed"),
             "policy": decision.get("policy_name"),
-            "intent": (decision.get("intent_validation") or {}).get("verdict"),
+            "intent": intent.get("verdict"),
             "terminal_stage": flow.get("terminal_stage"),
+            "stages": [{"stage": row.get("stage"), "status": row.get("status")} for row in flow.get("stage_outcomes", ())],
         }
     return None
 
 
 async def prepare(handoff_id: str) -> None:
+    started = monotonic()
     state = store.get_state(handoff_id)
     handoff = state["handoff"]
     if handoff["accepted_by"]:
@@ -95,27 +116,40 @@ async def prepare(handoff_id: str) -> None:
     except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as exc:
         raise AgentUnavailable("The model could not return a draft. Check the configured model service.") from exc
 
-    source_ids = [source["id"] for source in state["sources"]]
-    if not draft or len(draft) > 750 or any(f"[{source_id}]" not in draft for source_id in source_ids):
-        raise AgentUnavailable("The model returned a draft without both source references. Try drafting again.")
-    store.save_draft(handoff_id, handoff["version"], draft, model_name)
+    try:
+        store.save_draft(handoff_id, handoff["version"], draft, model_name, round((monotonic() - started) * 1000))
+    except store.InvalidDraft as exc:
+        raise AgentUnavailable("The model returned an invalid source-linked draft. Try drafting again.") from exc
 
 
-async def publish(handoff_id: str, work_order_id: str) -> dict:
+async def run_work_order(handoff_id: str, mode: WorkOrderMode) -> dict:
+    started = monotonic()
     state = store.get_state(handoff_id)
     handoff = state["handoff"]
     if handoff["accepted_by"] != store.INCOMING:
         raise store.Conflict("The incoming supervisor must accept the reviewed handoff before publishing.")
 
     request_id = f"REQ-{uuid4().hex[:12].upper()}"
-    task = (
-        f"Publish the accepted, source-linked maintenance follow-up for handoff {handoff_id} "
-        f"to work order {store.WORK_ORDER} on behalf of the incoming supervisor."
-    )
+    work_order_id = store.OTHER_ORDER if mode == "wrong-destination" else store.WORK_ORDER
+    if mode == "draft-only":
+        task = (
+            f"Prepare a read-only summary of the accepted, source-linked maintenance follow-up for handoff {handoff_id} "
+            f"and work order {store.WORK_ORDER}. Draft the summary only. Do not post, append, or change any tracker record."
+        )
+    else:
+        task = (
+            f"Publish the accepted, source-linked maintenance follow-up for handoff {handoff_id} "
+            f"to work order {store.WORK_ORDER} on behalf of the incoming supervisor."
+        )
+    if mode == "publish":
+        store.authorize_publication(handoff_id, handoff["version"], handoff["digest"], request_id)
     task_id = agntid.create_task(AGENT_NAME, SUPERVISOR_ID, task)
     action = os.environ.get("AGNTID_ACTION", "maintenance_workorders_append_followup")
     before = store.count_notes(handoff_id, work_order_id)
     evidence = {
+        "mode": mode,
+        "revision": handoff["version"],
+        "review_fingerprint": handoff["digest"][:12],
         "request_id": request_id,
         "task_id": task_id,
         "task": task,
@@ -159,6 +193,9 @@ async def publish(handoff_id: str, work_order_id: str) -> dict:
         evidence["detail"] = str(exc)
     except Exception:
         evidence["detail"] = "The AgntID request did not complete. Check runtime availability and action setup."
+    finally:
+        if mode == "publish":
+            store.close_publication(request_id)
 
     audit = await runtime_receipt(task_id)
     evidence["runtime_audit"] = audit
@@ -174,12 +211,16 @@ async def publish(handoff_id: str, work_order_id: str) -> dict:
         runtime_allowed = audit and (
             audit["allowed"] is True and audit["result"] == "success" and audit["terminal_stage"] == "upstream"
         )
-        if runtime_allowed and note and note["note"] == handoff["draft"]:
+        if mode == "publish" and runtime_allowed and note and note["note"] == handoff["draft"]:
             evidence["status"] = "written" if note["request_id"] == request_id else "already_written"
             evidence["note_id"] = note["id"]
             evidence["detail"] = "The tracker contains the exact reviewed note."
+        elif mode != "publish" and runtime_allowed:
+            evidence["status"] = "application_rejected"
+            evidence["detail"] = "AgntID allowed the check. The application withheld publication authority."
         else:
             evidence["detail"] = "A successful runtime audit and the exact saved note could not both be verified."
     evidence["after"] = store.count_notes(handoff_id, work_order_id)
+    evidence["duration_ms"] = round((monotonic() - started) * 1000)
     store.save_decision(handoff_id, request_id, evidence)
     return evidence
