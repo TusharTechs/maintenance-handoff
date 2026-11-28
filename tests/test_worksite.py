@@ -145,6 +145,7 @@ class AuthenticatedPilotTest(TestCase):
         self.assertEqual(self.login("alex").status_code, 303)
         self.assertEqual(self.client.get(f"/api/handoff?id={handoff_id}").status_code, 404)
         self.assertEqual(self.client.get(route + "/evidence").status_code, 404)
+        self.assertEqual(self.client.get(route + "/signed-receipt").status_code, 404)
         self.assertEqual(self.client.get("/api/worksite").json()["cases"], [])
 
         self.assertEqual(self.login("eli").status_code, 303)

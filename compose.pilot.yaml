@@ -36,6 +36,7 @@ services:
     environment:
       HANDOFF_PROFILE: pilot
       HANDOFF_DB: /data/pilot.sqlite3
+      HANDOFF_RECEIPT_KEY_FILE: /receipt-key/worksite.ed25519
       HOME: /tmp
       PUBLIC_ORIGIN: ${PILOT_PUBLIC_ORIGIN:?set the HTTPS pilot origin}
       OIDC_ISSUER: ${PILOT_OIDC_ISSUER:?set the OIDC issuer}
@@ -54,6 +55,7 @@ services:
       - "127.0.0.1:${PILOT_PORT:-8095}:8090"
     volumes:
       - pilot-data:/data
+      - desk-receipt-key:/receipt-key
       - type: bind
         source: ${PILOT_TOKEN_DIR:?set the workload token directory}
         target: /run/runtime-token
@@ -76,6 +78,7 @@ secrets:
     file: ${PILOT_WORKSITE_CONFIG_PATH:?set a path to the worksite JSON}
 volumes:
   pilot-data:
+  desk-receipt-key:
 networks:
   agntid:
     external: true

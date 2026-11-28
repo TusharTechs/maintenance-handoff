@@ -18,6 +18,7 @@ services:
     environment:
       HANDOFF_PROFILE: demo
       HANDOFF_DB: /data/handoff.sqlite3
+      HANDOFF_RECEIPT_KEY_FILE: /receipt-key/worksite.ed25519
       AGNTID_MCP_URL: ${AGNTID_MCP_URL:-http://achr-runtime:8000/mcp}
       AGNTID_AUDIT_URL: ${AGNTID_AUDIT_URL:-http://achr-runtime:8080/api/audit/events}
       AGNTID_ACTION: ${AGNTID_ACTION:-maintenance_workorders_append_followup}
@@ -29,9 +30,11 @@ services:
       - "127.0.0.1:8090:8090"
     volumes:
       - handoff-data:/data
+      - desk-receipt-key:/receipt-key
     networks: [agntid]
 volumes:
   handoff-data:
+  desk-receipt-key:
 networks:
   agntid:
     external: true

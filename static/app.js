@@ -140,6 +140,10 @@ function renderEvidence() {
   exportLink.hidden = decisions.length === 0;
   byId("refresh-delivery").hidden = !notes.some((note) => note.cmms_status && note.cmms_status !== "confirmed");
   exportLink.href = "/api/handoffs/" + encodeURIComponent(handoff.id) + "/evidence";
+  const originalWrite = verifiedReceipt(notes.at(-1));
+  const signedExport = byId("export-signed");
+  signedExport.hidden = originalWrite?.status !== "written" || originalWrite.request_id !== notes.at(-1)?.request_id;
+  signedExport.href = "/api/handoffs/" + encodeURIComponent(handoff.id) + "/signed-receipt";
   byId("cases").hidden = state.capabilities?.checks === false;
   if (!byId("cases").hidden) renderCases();
   renderLiveTrace();

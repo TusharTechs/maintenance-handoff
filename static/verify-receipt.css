@@ -1,0 +1,25 @@
+.verifier { width: min(1070px, calc(100% - 36px)); padding-block: clamp(24px, 5vw, 52px); }
+.verifier-heading { margin-bottom: 22px; }
+.verifier-heading h1 { font-size: clamp(2.1rem, 5vw, 3.55rem); margin: 6px 0 8px; }
+.verifier-heading p, .pin-help { color: var(--subtle); font-size: .85rem; }
+.verifier-grid { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 13px; }
+.receipt-input { padding: 15px; }
+.control-label { display: grid; gap: 5px; margin: 10px 0 0; font-size: .78rem; font-weight: 720; }
+.control-label input, .control-label textarea { width: 100%; min-width: 0; padding: 8px; border: 1px solid #b5bebd; border-radius: 5px; background: white; color: var(--ink); font-size: .76rem; }
+.control-label textarea { resize: vertical; font-family: var(--mono); }
+.control-label input[type=text] { font-family: var(--mono); }
+.pin-help { font-size: .72rem; margin: 4px 0 10px; }
+.receipt-result { position: relative; border: 1px solid #344859; border-radius: 8px; min-width: 0; padding: clamp(15px, 3vw, 27px); background: #172633; color: #f5f3ec; }
+.receipt-result::before { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 3px; background: #7d95a7; border-radius: 8px 0 0 8px; }
+.receipt-result[data-outcome=valid]::before { background: var(--mint); }
+.receipt-result[data-outcome=invalid]::before, .receipt-result[data-outcome=unconfirmed]::before { background: var(--orange); }
+.result-kicker { color: #bccfdb; }
+.result-message h2 { font: 700 1.85rem/1.14 var(--display); letter-spacing: -.05em; margin: 7px 0 5px; }
+.result-message p { font-size: .84rem; color: #ccdae1; margin-bottom: 15px; }
+.receipt-result[data-outcome=valid] h2 { color: #a1edcc; }
+.receipt-result[data-outcome=invalid] h2 { color: #ffc1a8; }
+#receipt-fields { display: grid; grid-template-columns: max-content minmax(0, 1fr); padding: 10px 0; margin: 0; gap: 6px 12px; border-top: 1px solid #435a6a; }
+#receipt-fields dt { color: #bacdd8; font-size: .74rem; }
+#receipt-fields dd { margin: 0; color: #f2f5f7; font: 500 .73rem/1.5 var(--mono); overflow-wrap: anywhere; }
+#receipt-note { margin: 9px 0 0; padding: 10px; border: 1px solid #4b645f; border-radius: 4px; background: #203b37; color: #f0f4ee; font-size: .83rem; overflow-wrap: anywhere; }
+@media (max-width: 730px) { .verifier-grid { grid-template-columns: 1fr; } }

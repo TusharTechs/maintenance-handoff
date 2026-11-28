@@ -6,4 +6,5 @@ uvicorn==0.54.0
 Authlib==1.9.10
 itsdangerous==2.2.0
 joserfc==1.7.0
+cryptography==50.0.2
 agntid-sdk @ https://codeload.github.com/AGNTID-AI/agntid-python/zip/69556717061960ca610051076f341288412ee50d

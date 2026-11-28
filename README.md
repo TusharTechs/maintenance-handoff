@@ -21,6 +21,12 @@ The application blocked publication before approval, cleared approval when the a
 
 If the publication response is incomplete, **Check original receipt** reads the first request's AgntID audit and tracker record. It confirms the publication only when the original allow and the exact saved note match. The check opens no new AgntID task and sends no append.
 
+After the original publication is verified, **Download signed receipt** exports the approved revision, the AgntID event, and the exact tracker note. **Verify receipt** checks the file locally in the browser. An external reviewer can use the command below with the fingerprint they obtained independently from the issuing desk.
+
+```bash
+python3 scripts/verify_receipt.py HF-EXAMPLE-signed-receipt.json --fingerprint sha256:ISSUING-DESK-FINGERPRINT
+```
+
 ## Product workflow
 
 1. A model prepares a short draft from the shift log and open work order. The desk requires both source IDs and links them to the original records. The demo ran Gemma 4 E4B in LM Studio.

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#141d27">
+  <title>Verify a publication receipt · Maintenance Handoff</title>
+  <link rel="icon" href="/brand/mark.png" type="image/png">
+  <link rel="stylesheet" href="/brand/foundation.css">
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/verify-receipt.css">
+  <script src="/static/verify-receipt.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="container masthead-inner">
+      <a href="/" class="wordmark"><img src="/brand/mark.png" alt=""><span>Maintenance <strong>Handoff</strong></span></a>
+      <a class="quiet header-action" href="/">Back to desk <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+  <main class="container verifier">
+    <div class="verifier-heading">
+      <span class="section-kicker micro">Worksite audit</span>
+      <h1>Verify a publication receipt</h1>
+      <p>Check the signed note, review, and AgntID decision. Your browser checks the file locally.</p>
+    </div>
+    <div class="verifier-grid">
+      <section class="panel receipt-input" aria-labelledby="receipt-input">
+        <div class="section-head"><h2 id="receipt-input">Receipt file</h2><span class="count">Ed25519</span></div>
+        <label class="control-label">Load signed JSON<input id="receipt-file" type="file" accept=".json,application/json"></label>
+        <label class="control-label">Or paste receipt JSON<textarea id="receipt-json" spellcheck="false" maxlength="131072" rows="5" placeholder="Paste the complete signed receipt"></textarea></label>
+        <label class="control-label">Expected signer fingerprint<input id="expected-signer" type="text" maxlength="71" spellcheck="false" autocomplete="off" placeholder="sha256:…"></label>
+        <p class="pin-help">Use a fingerprint you received independently from the issuing desk.</p>
+        <div class="actions"><button class="primary" type="button" id="check-receipt" disabled>Check signature</button><button class="secondary" type="button" id="use-desk">Use this desk’s fingerprint</button></div>
+      </section>
+      <section class="receipt-result" data-outcome="ready" aria-labelledby="receipt-status">
+        <div class="micro result-kicker">Verification result</div>
+        <div class="result-message" role="status"><h2 id="receipt-status">Receipt ready to check</h2><p id="receipt-message">Load a receipt and choose Check signature.</p></div>
+        <dl id="receipt-fields" hidden></dl>
+        <blockquote id="receipt-note" hidden></blockquote>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

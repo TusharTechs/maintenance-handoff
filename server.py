@@ -20,6 +20,7 @@ from starlette.staticfiles import StaticFiles
 
 import agent
 import maintainx
+import receipts
 import store
 import worksite
 
@@ -290,6 +291,35 @@ async def evidence(request: Request):
     }, headers={"Content-Disposition": f'attachment; filename="{handoff_id}-evidence.json"'})
 
 
+async def signed_receipt(request: Request):
+    handoff_id = request.path_params["handoff_id"]
+    require_access(request, handoff_id)
+    try:
+        payload = receipts.publication_receipt(store.get_state(handoff_id))
+    except receipts.ReceiptUnavailable as exc:
+        raise HTTPException(409, str(exc)) from exc
+    try:
+        packet = receipts.sign_receipt(payload, receipts.signing_key())
+    except receipts.ReceiptUnavailable as exc:
+        raise HTTPException(503, str(exc)) from exc
+    return JSONResponse(packet, headers={
+        "Cache-Control": "no-store",
+        "Content-Disposition": f'attachment; filename="{payload["handoff_id"]}-signed-receipt.json"',
+    })
+
+
+async def receipt_signer(request: Request):
+    try:
+        public_key = receipts.signing_key().public_key().public_bytes_raw()
+    except receipts.ReceiptUnavailable as exc:
+        raise HTTPException(503, str(exc)) from exc
+    return JSONResponse({"fingerprint": receipts.fingerprint(public_key)}, headers={"Cache-Control": "no-store"})
+
+
+async def receipt_verifier(request: Request):
+    return FileResponse(STATIC / "verify-receipt.html")
+
+
 async def http_error(request: Request, exc: HTTPException):
     return JSONResponse({"error": exc.detail}, status_code=exc.status_code, headers=exc.headers)
 
@@ -343,6 +373,8 @@ def create_app(site: worksite.Site | None, oauth_client=None) -> Starlette:
             Route("/auth/callback", worksite.callback),
             Route("/api/signout", signout, methods=["POST"]),
             Route("/healthz", health),
+            Route("/verify-receipt", receipt_verifier),
+            Route("/api/receipt-signer", receipt_signer),
             Route("/api/worksite", workspace),
             Route("/api/worksite/metrics", metrics),
             Route("/api/worksite/handoffs", create_worksite_case, methods=["POST"]),
@@ -357,6 +389,7 @@ def create_app(site: worksite.Site | None, oauth_client=None) -> Starlette:
             Route("/api/handoffs/{handoff_id}/verify-boundary", verification, methods=["POST"]),
             Route("/api/handoffs/{handoff_id}/verify-draft", verification, methods=["POST"]),
             Route("/api/handoffs/{handoff_id}/evidence", evidence),
+            Route("/api/handoffs/{handoff_id}/signed-receipt", signed_receipt),
             Mount("/static", app=StaticFiles(directory=STATIC)),
             Mount("/brand", app=StaticFiles(directory=BRAND)),
         ],
