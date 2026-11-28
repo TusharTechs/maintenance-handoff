@@ -4,6 +4,8 @@ from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, patch
 import os
 
+import httpx
+
 import agent
 import store
 
@@ -91,3 +93,16 @@ class PublicationRecoveryTest(IsolatedAsyncioTestCase):
             result = await agent.reconcile_publication(self.handoff_id, request_id)
         self.assertEqual((result["status"], result["before"], result["after"]), ("runtime_rejected", 0, 0))
         self.assertEqual(store.count_notes(self.handoff_id, store.WORK_ORDER), 0)
+
+    async def test_drafting_normalizes_an_explicit_parenthesized_source_id(self):
+        handoff_id = store.new_handoff()
+
+        def model(request):
+            self.assertIn(b"Use both exact citations [SL-018] and [WO-1042]", request.content)
+            draft = "Alignment drift was recorded [SL-018]. The open order (WO-1042) needs follow-up."
+            return httpx.Response(200, json={"choices": [{"message": {"content": draft}}]})
+
+        client = httpx.AsyncClient(transport=httpx.MockTransport(model))
+        with patch.object(agent.httpx, "AsyncClient", return_value=client):
+            await agent.prepare(handoff_id)
+        self.assertIn("open order [WO-1042]", store.get_state(handoff_id)["handoff"]["draft"])
